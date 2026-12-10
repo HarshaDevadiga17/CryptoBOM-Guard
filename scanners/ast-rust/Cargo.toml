@@ -1,0 +1,16 @@
+[package]
+name = "cryptobom-ast"
+version = "0.1.0"
+edition = "2021"
+description = "Tree-sitter static cryptographic AST scanner for CryptoBOM-Guard"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tree-sitter = "0.24"
+tree-sitter-cpp = "0.23"
+tree-sitter-go = "0.23"
+tree-sitter-java = "0.23"
+tree-sitter-python = "0.23"
+walkdir = "2.5"
