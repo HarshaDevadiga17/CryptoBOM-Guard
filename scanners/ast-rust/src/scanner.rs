@@ -1,8 +1,9 @@
+use crate::extract::extract_findings;
 use crate::finding::RawFinding;
 use std::fs;
 use std::path::Path;
 use tree_sitter::{Language, Parser, Tree};
-use walkdir::WalkDir;
+use walkdir::{DirEntry, WalkDir};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SupportedLanguage {
@@ -52,10 +53,28 @@ pub fn parse_source(lang: SupportedLanguage, source: &str) -> Result<Tree, Strin
         .ok_or_else(|| format!("tree-sitter failed to parse {} source", lang.as_str()))
 }
 
+fn is_ignored_dir(entry: &DirEntry) -> bool {
+    if !entry.file_type().is_dir() {
+        return false;
+    }
+    let Some(name) = entry.file_name().to_str() else {
+        return false;
+    };
+    matches!(
+        name,
+        ".git" | "target" | "node_modules" | "__pycache__" | ".venv" | "venv" | "dist" | "build"
+    )
+}
+
 pub fn scan_directory(root: &Path) -> Vec<RawFinding> {
+    let mut findings = Vec::new();
     let mut parsed_files = 0usize;
 
-    for entry in WalkDir::new(root).into_iter().filter_map(Result::ok) {
+    let walker = WalkDir::new(root)
+        .into_iter()
+        .filter_entry(|e| !is_ignored_dir(e));
+
+    for entry in walker.filter_map(Result::ok) {
         if !entry.file_type().is_file() {
             continue;
         }
@@ -66,24 +85,44 @@ pub fn scan_directory(root: &Path) -> Vec<RawFinding> {
             continue;
         };
 
-        if let Ok(content) = fs::read_to_string(entry.path()) {
-            if parse_source(lang, &content).is_ok() {
-                parsed_files += 1;
-            }
-        }
+        let Ok(content) = fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let Ok(tree) = parse_source(lang, &content) else {
+            continue;
+        };
+
+        parsed_files += 1;
+        let rel_path = entry
+            .path()
+            .strip_prefix(root)
+            .unwrap_or_else(|_| entry.path())
+            .to_string_lossy()
+            .replace('\\', "/");
+        findings.extend(extract_findings(lang, &rel_path, &content, &tree));
     }
 
+    findings.sort_by(|a, b| {
+        a.asset
+            .location
+            .cmp(&b.asset.location)
+            .then_with(|| a.asset.line.cmp(&b.asset.line))
+            .then_with(|| a.asset.column.cmp(&b.asset.column))
+    });
+
     eprintln!(
-        "cryptobom-ast: parsed {parsed_files} source files under {} (AST extraction queries arrive on Day 2)",
-        root.display()
+        "cryptobom-ast: scanned {parsed_files} source files under {}, found {} findings",
+        root.display(),
+        findings.len()
     );
 
-    Vec::new()
+    findings
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_source, SupportedLanguage};
+    use super::{parse_source, scan_directory, SupportedLanguage};
+    use std::path::PathBuf;
 
     #[test]
     fn initializes_all_supported_grammars() {
@@ -111,5 +150,66 @@ mod tests {
                 lang.as_str()
             );
         }
+    }
+
+    #[test]
+    fn extracts_java_and_python_findings_from_testdata() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let testdata = manifest_dir
+            .join("..")
+            .join("..")
+            .join("testdata")
+            .join("vulnerable-samples");
+        let findings = scan_directory(&testdata);
+
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("java")
+                    && f.crypto.algorithm == "DES"
+                    && f.crypto.mode.as_deref() == Some("ECB")
+                    && f.asset.symbol.as_deref() == Some("getWeakCipher")
+            }),
+            "expected Java DES/ECB finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("java")
+                    && f.crypto.algorithm == "MD5"
+                    && f.asset.symbol.as_deref() == Some("weakHash")
+            }),
+            "expected Java MD5 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("java")
+                    && f.crypto.algorithm == "RSA"
+                    && f.crypto.key_size_bits == Some(1024)
+            }),
+            "expected Java RSA-1024 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("python")
+                    && f.crypto.algorithm == "MD5"
+                    && f.asset.symbol.as_deref() == Some("legacy_digest")
+            }),
+            "expected Python MD5 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("python")
+                    && f.crypto.algorithm == "SHA-1"
+                    && f.asset.symbol.as_deref() == Some("legacy_sha1")
+            }),
+            "expected Python SHA-1 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("python")
+                    && f.crypto.algorithm == "RSA"
+                    && f.crypto.key_size_bits == Some(1024)
+            }),
+            "expected Python RSA-1024 finding"
+        );
     }
 }

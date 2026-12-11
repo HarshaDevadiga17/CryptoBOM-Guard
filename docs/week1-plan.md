@@ -16,9 +16,9 @@
 - [x] Install Rust (WinLibs/GNU) and Go locally and verify `cargo test` / `go test ./...`
 
 ### Day 2 — Rust AST Core (Java & Python) + Go TLS Record & Stream Reassembly
-- [ ] Rust: Implement `walkdir` traversal + Tree-sitter dispatch for `.java` and `.py`
-- [ ] Rust: Detect `Cipher.getInstance(...)`, `MessageDigest.getInstance(...)`, `KeyPairGenerator`, `hashlib`, `cryptography`
-- [ ] Go: Implement `.pcap` reader (`pcapgo`) + TCP stream reassembly for TLS handshake records (`0x16`)
+- [x] Rust: Implement `walkdir` traversal + Tree-sitter dispatch for `.java` and `.py`
+- [x] Rust: Detect `Cipher.getInstance(...)`, `MessageDigest.getInstance(...)`, `KeyPairGenerator`, `hashlib`, `cryptography`
+- [x] Go: Implement `.pcap` reader (`pcapgo`) + TCP stream reassembly for TLS handshake records (`0x16`)
 
 ### Day 3 — Rust AST (Go & C++) + Go `ClientHello` Parser
 - [ ] Rust: Add Tree-sitter queries for `.go` (`crypto/*`) and `.cpp`/`.c` (OpenSSL `EVP_*`, `RSA_*`)

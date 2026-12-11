@@ -1,4 +1,6 @@
+mod extract;
 mod finding;
+mod normalize;
 mod scanner;
 
 use clap::Parser;

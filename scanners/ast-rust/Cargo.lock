@@ -124,6 +124,7 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+ "streaming-iterator",
  "tree-sitter",
  "tree-sitter-cpp",
  "tree-sitter-go",
