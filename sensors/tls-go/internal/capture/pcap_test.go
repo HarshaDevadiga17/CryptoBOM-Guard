@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/tlshello"
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/tlsrecord"
 	"github.com/google/gopacket"
 	"github.com/google/gopacket/layers"
@@ -50,8 +51,14 @@ func buildPacketBytes(t *testing.T, srcIP, dstIP net.IP, srcPort, dstPort uint16
 }
 
 func TestInspectPCAPReaderReassemblesFragmentedTLSRecord(t *testing.T) {
-	// Build a minimal TLS 1.2 ClientHello record split across two TCP segments.
-	hsBody := bytes.Repeat([]byte{0x03, 0x03}, 16)
+	// Build a valid TLS ClientHello split across two TCP segments.
+	hsBody := tlshello.BuildClientHello(
+		"checkout.internal",
+		[]uint16{0xc02f, 0x002f},
+		[]uint16{0x0304, 0x0303},
+		[]uint16{0x001d, 0x0017},
+		0x001d,
+	)
 	hsMsg := make([]byte, 4+len(hsBody))
 	hsMsg[0] = tlsrecord.HandshakeClientHello
 	hsMsg[1] = byte(len(hsBody) >> 16)
@@ -109,5 +116,12 @@ func TestInspectPCAPReaderReassemblesFragmentedTLSRecord(t *testing.T) {
 	}
 	if observed[0].Messages[0].Type != tlsrecord.HandshakeClientHello {
 		t.Fatalf("expected ClientHello, got 0x%02x", observed[0].Messages[0].Type)
+	}
+	ch, err := tlshello.ParseClientHello(observed[0].Messages[0].Body)
+	if err != nil {
+		t.Fatalf("ParseClientHello on reassembled stream failed: %v", err)
+	}
+	if ch.SNI != "checkout.internal" {
+		t.Fatalf("expected SNI checkout.internal, got %q", ch.SNI)
 	}
 }

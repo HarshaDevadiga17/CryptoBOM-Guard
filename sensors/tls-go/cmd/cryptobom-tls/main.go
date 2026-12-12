@@ -9,6 +9,7 @@ import (
 
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/capture"
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/finding"
+	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/tlshello"
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/tlsrecord"
 )
 
@@ -42,6 +43,13 @@ func main() {
 	findings := make([]finding.RawFinding, 0)
 	for i, stream := range observed {
 		for j, msg := range stream.Messages {
+			if msg.Type == tlsrecord.HandshakeClientHello {
+				if ch, err := tlshello.ParseClientHello(msg.Body); err == nil {
+					findings = append(findings, buildClientHelloFinding(i+1, j+1, stream, ch))
+					continue
+				}
+			}
+
 			findings = append(findings, finding.RawFinding{
 				SchemaVersion: "1.0.0",
 				FindingID:     fmt.Sprintf("tls-rec-%d-%d", i+1, j+1),
@@ -80,4 +88,68 @@ func main() {
 	}
 
 	fmt.Println(string(encoded))
+}
+
+func buildClientHelloFinding(streamIdx, msgIdx int, stream capture.ObservedHandshake, ch *tlshello.ClientHelloInfo) finding.RawFinding {
+	tlsVersion := ch.LegacyVersionName
+	if len(ch.SupportedVersions) > 0 {
+		tlsVersion = ch.SupportedVersions[0]
+	}
+
+	primarySuite := ""
+	suiteNames := make([]string, 0, len(ch.CipherSuites))
+	for _, cs := range ch.CipherSuites {
+		suiteNames = append(suiteNames, cs.Name)
+		if primarySuite == "" {
+			primarySuite = cs.Name
+		}
+	}
+
+	algorithm := "ClientHello"
+	primitive := "tls-protocol"
+	if len(ch.KeyShareGroups) > 0 {
+		algorithm = ch.KeyShareGroups[0].Name
+		primitive = "key-exchange"
+	} else if len(ch.SupportedGroups) > 0 {
+		algorithm = ch.SupportedGroups[0].Name
+		primitive = "key-exchange"
+	}
+
+	groupNames := make([]string, 0, len(ch.SupportedGroups))
+	for _, g := range ch.SupportedGroups {
+		groupNames = append(groupNames, g.Name)
+	}
+	shareNames := make([]string, 0, len(ch.KeyShareGroups))
+	for _, g := range ch.KeyShareGroups {
+		shareNames = append(shareNames, g.Name)
+	}
+
+	return finding.RawFinding{
+		SchemaVersion: "1.0.0",
+		FindingID:     fmt.Sprintf("tls-ch-%d-%d", streamIdx, msgIdx),
+		SourceType:    "tls",
+		Timestamp:     stream.Timestamp.UTC().Format(time.RFC3339),
+		Asset: finding.AssetInfo{
+			Location:    stream.DstEndpoint,
+			SrcEndpoint: stream.SrcEndpoint,
+			DstEndpoint: stream.DstEndpoint,
+			SNI:         ch.SNI,
+		},
+		Crypto: finding.CryptoInfo{
+			Primitive:   primitive,
+			Algorithm:   algorithm,
+			CipherSuite: primarySuite,
+			TLSVersion:  tlsVersion,
+		},
+		Confidence: "high",
+		Metadata: map[string]any{
+			"handshake_type":        "ClientHello",
+			"offered_cipher_suites": suiteNames,
+			"supported_versions":    ch.SupportedVersions,
+			"supported_groups":      groupNames,
+			"key_share_groups":      shareNames,
+			"signature_algorithms":  ch.SignatureAlgos,
+			"pqc_hybrid_offered":    ch.PQCHybridOffered,
+		},
+	}
 }

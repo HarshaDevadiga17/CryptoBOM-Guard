@@ -52,6 +52,9 @@ pub fn normalize_algorithm_spec(raw: &str, primitive_hint: Option<&str>) -> Norm
         "HMACMD5" => ("signature", "HMAC-MD5".to_string(), None),
         "HMACSHA1" => ("signature", "HMAC-SHA1".to_string(), None),
         "HMACSHA256" => ("signature", "HMAC-SHA256".to_string(), None),
+        "SSL 3.0" | "TLS 1.0" | "TLS 1.1" | "TLS 1.2" | "TLS 1.3" => {
+            ("tls-protocol", base_raw.to_string(), None)
+        }
         _ => (
             match primitive_hint {
                 Some("hash") => "hash",

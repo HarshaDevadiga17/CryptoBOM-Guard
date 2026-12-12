@@ -212,4 +212,76 @@ mod tests {
             "expected Python RSA-1024 finding"
         );
     }
+
+    #[test]
+    fn extracts_go_and_cpp_findings_from_testdata() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let testdata = manifest_dir
+            .join("..")
+            .join("..")
+            .join("testdata")
+            .join("vulnerable-samples");
+        let findings = scan_directory(&testdata);
+
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("go")
+                    && f.crypto.algorithm == "MD5"
+                    && f.asset.symbol.as_deref() == Some("WeakHash")
+            }),
+            "expected Go MD5 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("go")
+                    && f.crypto.algorithm == "RC4"
+                    && f.asset.symbol.as_deref() == Some("WeakStreamCipher")
+            }),
+            "expected Go RC4 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("go")
+                    && f.crypto.algorithm == "RSA"
+                    && f.crypto.key_size_bits == Some(1024)
+                    && f.asset.symbol.as_deref() == Some("WeakRSAKey")
+            }),
+            "expected Go RSA-1024 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("go")
+                    && f.crypto.primitive == "tls-protocol"
+                    && f.crypto.algorithm == "TLS 1.0"
+                    && f.asset.symbol.as_deref() == Some("WeakTLSConfig")
+            }),
+            "expected Go TLS 1.0 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("cpp")
+                    && f.crypto.algorithm == "MD5"
+                    && f.asset.symbol.as_deref() == Some("legacy_md5")
+            }),
+            "expected C++ MD5 finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("cpp")
+                    && f.crypto.algorithm == "DES"
+                    && f.crypto.mode.as_deref() == Some("CBC")
+                    && f.asset.symbol.as_deref() == Some("legacy_des")
+            }),
+            "expected C++ DES/CBC finding"
+        );
+        assert!(
+            findings.iter().any(|f| {
+                f.asset.language.as_deref() == Some("cpp")
+                    && f.crypto.algorithm == "RSA"
+                    && f.crypto.key_size_bits == Some(1024)
+                    && f.asset.symbol.as_deref() == Some("legacy_rsa_1024")
+            }),
+            "expected C++ RSA-1024 finding"
+        );
+    }
 }

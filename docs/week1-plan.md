@@ -21,8 +21,8 @@
 - [x] Go: Implement `.pcap` reader (`pcapgo`) + TCP stream reassembly for TLS handshake records (`0x16`)
 
 ### Day 3 — Rust AST (Go & C++) + Go `ClientHello` Parser
-- [ ] Rust: Add Tree-sitter queries for `.go` (`crypto/*`) and `.cpp`/`.c` (OpenSSL `EVP_*`, `RSA_*`)
-- [ ] Go: Parse `ClientHello` version, cipher suites, SNI, `supported_versions`, `supported_groups`, and `key_share`
+- [x] Rust: Add Tree-sitter queries for `.go` (`crypto/*`) and `.cpp`/`.c` (OpenSSL `EVP_*`, `RSA_*`)
+- [x] Go: Parse `ClientHello` version, cipher suites, SNI, `supported_versions`, `supported_groups`, and `key_share`
 
 ### Day 4 — Constant Resolution + `ServerHello` & X.509 Extraction
 - [ ] Rust: Resolve simple local variable assignments passed into crypto APIs
