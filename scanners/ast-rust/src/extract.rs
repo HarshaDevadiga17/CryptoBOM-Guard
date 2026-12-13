@@ -3,6 +3,8 @@ use crate::finding::{
 };
 use crate::normalize::build_crypto_info;
 use crate::scanner::SupportedLanguage;
+use crate::symbols::{collect_named_children, enclosing_symbol, unquote_literal, SymbolTable};
+use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use streaming_iterator::StreamingIterator;
 use tree_sitter::{Node, Query, QueryCursor, Tree};
@@ -12,6 +14,7 @@ struct MatchContext<'a> {
     location: &'a str,
     source: &'a str,
     timestamp: &'a str,
+    symbols: SymbolTable,
 }
 
 impl<'a> MatchContext<'a> {
@@ -25,9 +28,24 @@ impl<'a> MatchContext<'a> {
         crypto: CryptoInfo,
         confidence: Confidence,
     ) -> RawFinding {
+        self.make_finding_with_origin(node, crypto, confidence, None)
+    }
+
+    fn make_finding_with_origin(
+        &self,
+        node: Node<'_>,
+        crypto: CryptoInfo,
+        confidence: Confidence,
+        resolved_from: Option<String>,
+    ) -> RawFinding {
         let pos = node.start_position();
         let line = pos.row + 1;
         let column = pos.column + 1;
+        let mut metadata = BTreeMap::new();
+        if let Some(var_name) = resolved_from {
+            metadata.insert("resolved_from".to_string(), Value::String(var_name));
+        }
+
         RawFinding {
             schema_version: "1.0.0".to_string(),
             finding_id: make_finding_id(self.lang.as_str(), self.location, line, column),
@@ -42,7 +60,7 @@ impl<'a> MatchContext<'a> {
             },
             crypto,
             confidence,
-            metadata: BTreeMap::new(),
+            metadata,
         }
     }
 }
@@ -54,11 +72,13 @@ pub fn extract_findings(
     tree: &Tree,
 ) -> Vec<RawFinding> {
     let timestamp = utc_timestamp_now();
+    let symbols = SymbolTable::collect(lang, source, tree.root_node());
     let ctx = MatchContext {
         lang,
         location,
         source,
         timestamp: &timestamp,
+        symbols,
     };
 
     match lang {
@@ -146,10 +166,11 @@ fn parse_java_call(
 
     let obj_short = object.rsplit('.').next().unwrap_or(object);
 
+    let scope = enclosing_symbol(node, ctx.source, ctx.lang);
+
     if method == "getInstance" {
-        let alg_arg = args
-            .first()
-            .and_then(|n| unquote_literal(ctx.node_text(*n)))?;
+        let raw_arg = args.first().map(|n| ctx.node_text(*n))?;
+        let (alg_arg, resolved_from) = ctx.symbols.resolve_string(raw_arg, scope.as_deref())?;
         let (primitive_hint, library) = match obj_short {
             "Cipher" => (Some("symmetric-cipher"), "javax.crypto.Cipher"),
             "MessageDigest" => (Some("hash"), "java.security.MessageDigest"),
@@ -166,7 +187,13 @@ fn parse_java_call(
             var_alg_hints.insert(assigned_var, alg_arg.clone());
         }
 
-        return Some(ctx.make_finding(
+        let confidence = if resolved_from.is_some() {
+            Confidence::Medium
+        } else {
+            Confidence::High
+        };
+
+        return Some(ctx.make_finding_with_origin(
             node,
             build_crypto_info(
                 &alg_arg,
@@ -175,20 +202,24 @@ fn parse_java_call(
                 Some(library.to_string()),
                 Some(call_text),
             ),
-            Confidence::High,
+            confidence,
+            resolved_from,
         ));
     }
 
     if (method == "initialize" || method == "init") && !args.is_empty() {
-        if let Some(bits) = args
-            .first()
-            .and_then(|n| parse_u32_literal(ctx.node_text(*n)))
-        {
+        let raw_arg = args.first().map(|n| ctx.node_text(*n))?;
+        if let Some((bits, resolved_from)) = ctx.symbols.resolve_u32(raw_arg, scope.as_deref()) {
             let alg = var_alg_hints
                 .get(object)
                 .cloned()
                 .unwrap_or_else(|| "RSA".to_string());
-            return Some(ctx.make_finding(
+            let confidence = if var_alg_hints.contains_key(object) && resolved_from.is_none() {
+                Confidence::High
+            } else {
+                Confidence::Medium
+            };
+            return Some(ctx.make_finding_with_origin(
                 node,
                 build_crypto_info(
                     &alg,
@@ -197,11 +228,8 @@ fn parse_java_call(
                     Some("java.security.KeyPairGenerator".to_string()),
                     Some(call_text),
                 ),
-                if var_alg_hints.contains_key(object) {
-                    Confidence::High
-                } else {
-                    Confidence::Medium
-                },
+                confidence,
+                resolved_from,
             ));
         }
     }
@@ -302,10 +330,15 @@ fn parse_python_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFindin
             ))
         }
         "hashlib.new" => {
-            let alg = args
-                .first()
-                .and_then(|n| unquote_literal(ctx.node_text(*n)))?;
-            Some(ctx.make_finding(
+            let scope = enclosing_symbol(node, ctx.source, ctx.lang);
+            let raw_arg = args.first().map(|n| ctx.node_text(*n))?;
+            let (alg, resolved_from) = ctx.symbols.resolve_string(raw_arg, scope.as_deref())?;
+            let confidence = if resolved_from.is_some() {
+                Confidence::Medium
+            } else {
+                Confidence::High
+            };
+            Some(ctx.make_finding_with_origin(
                 node,
                 build_crypto_info(
                     &alg,
@@ -314,15 +347,27 @@ fn parse_python_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFindin
                     Some("hashlib".to_string()),
                     Some(call_text),
                 ),
-                Confidence::High,
+                confidence,
+                resolved_from,
             ))
         }
         "rsa.generate_private_key" => {
-            let key_bits = find_keyword_u32(ctx, &args, "key_size").or_else(|| {
-                args.get(1)
-                    .and_then(|n| parse_u32_literal(ctx.node_text(*n)))
-            });
-            Some(ctx.make_finding(
+            let scope = enclosing_symbol(node, ctx.source, ctx.lang);
+            let resolved_bits =
+                find_keyword_u32(ctx, &args, "key_size", scope.as_deref()).or_else(|| {
+                    args.get(1)
+                        .and_then(|n| ctx.symbols.resolve_u32(ctx.node_text(*n), scope.as_deref()))
+                });
+            let (key_bits, resolved_from) = match resolved_bits {
+                Some((bits, origin)) => (Some(bits), origin),
+                None => (None, None),
+            };
+            let confidence = if resolved_from.is_some() {
+                Confidence::Medium
+            } else {
+                Confidence::High
+            };
+            Some(ctx.make_finding_with_origin(
                 node,
                 build_crypto_info(
                     "RSA",
@@ -331,7 +376,8 @@ fn parse_python_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFindin
                     Some("cryptography.hazmat.primitives.asymmetric.rsa".to_string()),
                     Some(call_text),
                 ),
-                Confidence::High,
+                confidence,
+                resolved_from,
             ))
         }
         "DES.new" | "DES3.new" | "ARC4.new" | "Blowfish.new" | "AES.new" => {
@@ -517,10 +563,20 @@ fn parse_go_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFinding> {
             Confidence::High,
         )),
         "rsa.GenerateKey" => {
-            let bits = args
+            let scope = enclosing_symbol(node, ctx.source, ctx.lang);
+            let resolved = args
                 .get(1)
-                .and_then(|n| parse_u32_literal(ctx.node_text(*n)));
-            Some(ctx.make_finding(
+                .and_then(|n| ctx.symbols.resolve_u32(ctx.node_text(*n), scope.as_deref()));
+            let (bits, resolved_from) = match resolved {
+                Some((b, origin)) => (Some(b), origin),
+                None => (None, None),
+            };
+            let confidence = if resolved_from.is_some() {
+                Confidence::Medium
+            } else {
+                Confidence::High
+            };
+            Some(ctx.make_finding_with_origin(
                 node,
                 build_crypto_info(
                     "RSA",
@@ -529,7 +585,8 @@ fn parse_go_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFinding> {
                     Some("crypto/rsa".to_string()),
                     Some(call_text),
                 ),
-                Confidence::High,
+                confidence,
+                resolved_from,
             ))
         }
         "ecdsa.GenerateKey" => {
@@ -591,8 +648,15 @@ fn parse_go_tls_config(ctx: &MatchContext<'_>, node: Node<'_>) -> Vec<RawFinding
         let val = ctx.node_text(children[1]).trim();
 
         if key == "MinVersion" || key == "MaxVersion" {
-            if let Some(tls_ver) = map_go_tls_version(val) {
-                findings.push(ctx.make_finding(
+            let scope = enclosing_symbol(elem, ctx.source, ctx.lang);
+            let (resolved_val, resolved_from) = ctx.symbols.resolve_expr(val, scope.as_deref());
+            if let Some(tls_ver) = map_go_tls_version(&resolved_val) {
+                let confidence = if resolved_from.is_some() {
+                    Confidence::Medium
+                } else {
+                    Confidence::High
+                };
+                findings.push(ctx.make_finding_with_origin(
                     elem,
                     CryptoInfo {
                         primitive: "tls-protocol".to_string(),
@@ -603,7 +667,8 @@ fn parse_go_tls_config(ctx: &MatchContext<'_>, node: Node<'_>) -> Vec<RawFinding
                         library: Some("crypto/tls".to_string()),
                         api_call: Some(format!("tls.Config.{key}: {val}")),
                     },
-                    Confidence::High,
+                    confidence,
+                    resolved_from,
                 ));
             }
         } else if key == "CipherSuites" {
@@ -706,6 +771,9 @@ fn parse_cpp_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFinding> 
     let call_text = ctx.node_text(node).to_string();
     let args = collect_named_children(args_node);
 
+    let scope = enclosing_symbol(node, ctx.source, ctx.lang);
+    let mut resolved_from: Option<String> = None;
+
     let (alg, primitive_hint, explicit_bits, mode) = match func_text {
         "EVP_md5" | "MD5" | "MD5_Init" => ("MD5", Some("hash"), None, None),
         "EVP_sha1" | "SHA1" | "SHA1_Init" => ("SHA-1", Some("hash"), None, None),
@@ -734,22 +802,30 @@ fn parse_cpp_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFinding> 
             None,
         ),
         "RSA_generate_key" | "EVP_RSA_gen" => {
-            let bits = args
+            let resolved = args
                 .first()
-                .and_then(|n| parse_u32_literal(ctx.node_text(*n)));
+                .and_then(|n| ctx.symbols.resolve_u32(ctx.node_text(*n), scope.as_deref()));
+            let bits = resolved.as_ref().map(|(b, _)| *b);
+            resolved_from = resolved.and_then(|(_, origin)| origin);
             ("RSA", Some("asymmetric-key"), bits, None)
         }
         "RSA_generate_key_ex" => {
-            let bits = args
+            let resolved = args
                 .get(1)
-                .and_then(|n| parse_u32_literal(ctx.node_text(*n)));
+                .and_then(|n| ctx.symbols.resolve_u32(ctx.node_text(*n), scope.as_deref()));
+            let bits = resolved.as_ref().map(|(b, _)| *b);
+            resolved_from = resolved.and_then(|(_, origin)| origin);
             ("RSA", Some("asymmetric-key"), bits, None)
         }
         "SSL_CTX_set_cipher_list" => {
-            let cipher_str = args
-                .get(1)
-                .and_then(|n| unquote_literal(ctx.node_text(*n)))?;
-            return Some(ctx.make_finding(
+            let raw_arg = args.get(1).map(|n| ctx.node_text(*n))?;
+            let (cipher_str, origin) = ctx.symbols.resolve_string(raw_arg, scope.as_deref())?;
+            let confidence = if origin.is_some() {
+                Confidence::Medium
+            } else {
+                Confidence::High
+            };
+            return Some(ctx.make_finding_with_origin(
                 node,
                 CryptoInfo {
                     primitive: "cipher-suite".to_string(),
@@ -760,20 +836,27 @@ fn parse_cpp_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFinding> 
                     library: Some("openssl/ssl.h".to_string()),
                     api_call: Some(call_text),
                 },
-                Confidence::High,
+                confidence,
+                origin,
             ));
         }
         "SSL_CTX_set_min_proto_version" => {
             let ver = args.get(1).map(|n| ctx.node_text(*n).trim())?;
-            let mapped = match ver {
+            let (resolved_ver, origin) = ctx.symbols.resolve_expr(ver, scope.as_deref());
+            let mapped = match resolved_ver.as_str() {
                 "SSL3_VERSION" => "SSL 3.0",
                 "TLS1_VERSION" => "TLS 1.0",
                 "TLS1_1_VERSION" => "TLS 1.1",
                 "TLS1_2_VERSION" => "TLS 1.2",
                 "TLS1_3_VERSION" => "TLS 1.3",
-                _ => ver,
+                other => other,
             };
-            return Some(ctx.make_finding(
+            let confidence = if origin.is_some() {
+                Confidence::Medium
+            } else {
+                Confidence::High
+            };
+            return Some(ctx.make_finding_with_origin(
                 node,
                 CryptoInfo {
                     primitive: "tls-protocol".to_string(),
@@ -784,7 +867,8 @@ fn parse_cpp_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFinding> 
                     library: Some("openssl/ssl.h".to_string()),
                     api_call: Some(call_text),
                 },
-                Confidence::High,
+                confidence,
+                origin,
             ));
         }
         _ => return None,
@@ -801,10 +885,20 @@ fn parse_cpp_call(ctx: &MatchContext<'_>, node: Node<'_>) -> Option<RawFinding> 
         info.mode = mode.map(str::to_string);
     }
 
-    Some(ctx.make_finding(node, info, Confidence::High))
+    let confidence = if resolved_from.is_some() {
+        Confidence::Medium
+    } else {
+        Confidence::High
+    };
+    Some(ctx.make_finding_with_origin(node, info, confidence, resolved_from))
 }
 
-fn find_keyword_u32(ctx: &MatchContext<'_>, args: &[Node<'_>], key_name: &str) -> Option<u32> {
+fn find_keyword_u32(
+    ctx: &MatchContext<'_>,
+    args: &[Node<'_>],
+    key_name: &str,
+    scope: Option<&str>,
+) -> Option<(u32, Option<String>)> {
     for arg in args {
         if arg.kind() == "keyword_argument" {
             let name = arg
@@ -814,32 +908,11 @@ fn find_keyword_u32(ctx: &MatchContext<'_>, args: &[Node<'_>], key_name: &str) -
             if name == key_name {
                 return arg
                     .child_by_field_name("value")
-                    .and_then(|v| parse_u32_literal(ctx.node_text(v)));
+                    .and_then(|v| ctx.symbols.resolve_u32(ctx.node_text(v), scope));
             }
         }
     }
     None
-}
-
-fn collect_named_children(node: Node<'_>) -> Vec<Node<'_>> {
-    let mut cursor = node.walk();
-    node.named_children(&mut cursor).collect()
-}
-
-fn unquote_literal(raw: &str) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.len() >= 2
-        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
-            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
-    {
-        Some(trimmed[1..trimmed.len() - 1].to_string())
-    } else {
-        None
-    }
-}
-
-fn parse_u32_literal(raw: &str) -> Option<u32> {
-    raw.trim().replace('_', "").parse::<u32>().ok()
 }
 
 fn parent_assigned_identifier(node: Node<'_>, source: &str) -> Option<String> {
@@ -857,50 +930,4 @@ fn parent_assigned_identifier(node: Node<'_>, source: &str) -> Option<String> {
             .map(str::to_string);
     }
     None
-}
-
-fn enclosing_symbol(node: Node<'_>, source: &str, lang: SupportedLanguage) -> Option<String> {
-    let target_kinds: &[&str] = match lang {
-        SupportedLanguage::Java => &["method_declaration", "constructor_declaration"],
-        SupportedLanguage::Python => &["function_definition", "class_definition"],
-        SupportedLanguage::Go => &["function_declaration", "method_declaration"],
-        SupportedLanguage::Cpp => &["function_definition"],
-    };
-
-    let mut cur = node.parent();
-    while let Some(parent) = cur {
-        if target_kinds.contains(&parent.kind()) {
-            if let Some(name_node) = parent.child_by_field_name("name") {
-                if let Ok(name) = name_node.utf8_text(source.as_bytes()) {
-                    return Some(name.to_string());
-                }
-            }
-            if lang == SupportedLanguage::Cpp {
-                if let Some(name) = extract_cpp_function_name(parent, source) {
-                    return Some(name);
-                }
-            }
-        }
-        cur = parent.parent();
-    }
-    None
-}
-
-fn extract_cpp_function_name(func_def: Node<'_>, source: &str) -> Option<String> {
-    let mut decl = func_def.child_by_field_name("declarator")?;
-    loop {
-        match decl.kind() {
-            "function_declarator" => {
-                let inner = decl.child_by_field_name("declarator")?;
-                return inner
-                    .utf8_text(source.as_bytes())
-                    .ok()
-                    .map(|s| s.trim().to_string());
-            }
-            "pointer_declarator" | "reference_declarator" | "parenthesized_declarator" => {
-                decl = decl.child_by_field_name("declarator")?;
-            }
-            _ => return None,
-        }
-    }
 }

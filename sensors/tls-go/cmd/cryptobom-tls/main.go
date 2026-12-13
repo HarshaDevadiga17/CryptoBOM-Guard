@@ -5,12 +5,14 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/capture"
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/finding"
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/tlshello"
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/tlsrecord"
+	"github.com/HarshaDevadiga17/CryptoBOM-Guard/sensors/tls-go/internal/tlsserver"
 )
 
 func main() {
@@ -40,12 +42,43 @@ func main() {
 		os.Exit(1)
 	}
 
+	findings := buildFindings(observed)
+
+	encoded, err := json.MarshalIndent(findings, "", "  ")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to encode findings: %v\n", err)
+		os.Exit(1)
+	}
+
+	if *outputPath != "" {
+		if err := os.WriteFile(*outputPath, append(encoded, '\n'), 0o644); err != nil {
+			fmt.Fprintf(os.Stderr, "failed to write %s: %v\n", *outputPath, err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	fmt.Println(string(encoded))
+}
+
+func buildFindings(observed []capture.ObservedHandshake) []finding.RawFinding {
 	findings := make([]finding.RawFinding, 0)
 	for i, stream := range observed {
 		for j, msg := range stream.Messages {
-			if msg.Type == tlsrecord.HandshakeClientHello {
+			switch msg.Type {
+			case tlsrecord.HandshakeClientHello:
 				if ch, err := tlshello.ParseClientHello(msg.Body); err == nil {
 					findings = append(findings, buildClientHelloFinding(i+1, j+1, stream, ch))
+					continue
+				}
+			case tlsrecord.HandshakeServerHello:
+				if sh, err := tlsserver.ParseServerHello(msg.Body); err == nil {
+					findings = append(findings, buildServerHelloFinding(i+1, j+1, stream, sh))
+					continue
+				}
+			case tlsrecord.HandshakeCertificate:
+				if chain, err := tlsserver.ParseCertificateMessage(msg.Body); err == nil {
+					findings = append(findings, buildCertificateFinding(i+1, j+1, stream, chain))
 					continue
 				}
 			}
@@ -72,22 +105,7 @@ func main() {
 			})
 		}
 	}
-
-	encoded, err := json.MarshalIndent(findings, "", "  ")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to encode findings: %v\n", err)
-		os.Exit(1)
-	}
-
-	if *outputPath != "" {
-		if err := os.WriteFile(*outputPath, append(encoded, '\n'), 0o644); err != nil {
-			fmt.Fprintf(os.Stderr, "failed to write %s: %v\n", *outputPath, err)
-			os.Exit(1)
-		}
-		return
-	}
-
-	fmt.Println(string(encoded))
+	return findings
 }
 
 func buildClientHelloFinding(streamIdx, msgIdx int, stream capture.ObservedHandshake, ch *tlshello.ClientHelloInfo) finding.RawFinding {
@@ -151,5 +169,81 @@ func buildClientHelloFinding(streamIdx, msgIdx int, stream capture.ObservedHands
 			"signature_algorithms":  ch.SignatureAlgos,
 			"pqc_hybrid_offered":    ch.PQCHybridOffered,
 		},
+	}
+}
+
+func buildServerHelloFinding(streamIdx, msgIdx int, stream capture.ObservedHandshake, sh *tlsserver.ServerHelloInfo) finding.RawFinding {
+	algorithm := inferKeyExchangeFromCipher(sh.CipherSuite)
+	if sh.KeyShareGroup != nil {
+		algorithm = sh.KeyShareGroup.Name
+	}
+
+	meta := map[string]any{
+		"handshake_type":      "ServerHello",
+		"is_hello_retry":      sh.IsHelloRetry,
+		"pqc_hybrid_selected": sh.PQCHybridSelected,
+	}
+	if sh.KeyShareGroup != nil {
+		meta["key_share_group"] = sh.KeyShareGroup.Name
+	}
+
+	return finding.RawFinding{
+		SchemaVersion: "1.0.0",
+		FindingID:     fmt.Sprintf("tls-sh-%d-%d", streamIdx, msgIdx),
+		SourceType:    "tls",
+		Timestamp:     stream.Timestamp.UTC().Format(time.RFC3339),
+		Asset: finding.AssetInfo{
+			Location:    stream.SrcEndpoint,
+			SrcEndpoint: stream.SrcEndpoint,
+			DstEndpoint: stream.DstEndpoint,
+		},
+		Crypto: finding.CryptoInfo{
+			Primitive:   "cipher-suite",
+			Algorithm:   algorithm,
+			CipherSuite: sh.CipherSuite,
+			TLSVersion:  sh.NegotiatedVersion,
+		},
+		Confidence: "high",
+		Metadata:   meta,
+	}
+}
+
+func buildCertificateFinding(streamIdx, msgIdx int, stream capture.ObservedHandshake, chain *tlsserver.CertificateChainInfo) finding.RawFinding {
+	leaf := chain.Leaf
+	return finding.RawFinding{
+		SchemaVersion: "1.0.0",
+		FindingID:     fmt.Sprintf("tls-cert-%d-%d", streamIdx, msgIdx),
+		SourceType:    "tls",
+		Timestamp:     stream.Timestamp.UTC().Format(time.RFC3339),
+		Asset: finding.AssetInfo{
+			Location:    stream.SrcEndpoint,
+			SrcEndpoint: stream.SrcEndpoint,
+			DstEndpoint: stream.DstEndpoint,
+		},
+		Crypto: finding.CryptoInfo{
+			Primitive:   "certificate",
+			Algorithm:   leaf.PublicKeyAlgorithm,
+			KeySizeBits: leaf.PublicKeyBits,
+			Certificate: &leaf,
+		},
+		Confidence: "high",
+		Metadata: map[string]any{
+			"handshake_type": "Certificate",
+			"chain_length":   chain.ChainLength,
+			"chain_subjects": chain.ChainSubjects,
+		},
+	}
+}
+
+func inferKeyExchangeFromCipher(suite string) string {
+	switch {
+	case strings.Contains(suite, "_ECDHE_"):
+		return "ECDHE"
+	case strings.Contains(suite, "_DHE_"):
+		return "DHE"
+	case strings.Contains(suite, "_RSA_"):
+		return "RSA"
+	default:
+		return suite
 	}
 }

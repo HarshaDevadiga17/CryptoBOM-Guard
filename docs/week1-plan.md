@@ -25,8 +25,8 @@
 - [x] Go: Parse `ClientHello` version, cipher suites, SNI, `supported_versions`, `supported_groups`, and `key_share`
 
 ### Day 4 — Constant Resolution + `ServerHello` & X.509 Extraction
-- [ ] Rust: Resolve simple local variable assignments passed into crypto APIs
-- [ ] Go: Parse `ServerHello` selected cipher/version and TLS 1.2 `Certificate` X.509 fields (subject, issuer, pubkey algo, key bits, sig algo, validity)
+- [x] Rust: Resolve simple local variable assignments passed into crypto APIs
+- [x] Go: Parse `ServerHello` selected cipher/version and TLS 1.2 `Certificate` X.509 fields (subject, issuer, pubkey algo, key bits, sig algo, validity)
 
 ### Day 5 — Unified JSON Output & Edge-Case Handling
 - [ ] Rust: Emit `RawFinding[]` JSON (`--output`), gracefully skip unparseable files

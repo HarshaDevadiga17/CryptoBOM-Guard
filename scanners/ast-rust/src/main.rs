@@ -2,6 +2,7 @@ mod extract;
 mod finding;
 mod normalize;
 mod scanner;
+mod symbols;
 
 use clap::Parser;
 use std::fs;

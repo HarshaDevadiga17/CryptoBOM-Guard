@@ -122,6 +122,8 @@ pub fn scan_directory(root: &Path) -> Vec<RawFinding> {
 #[cfg(test)]
 mod tests {
     use super::{parse_source, scan_directory, SupportedLanguage};
+    use crate::extract::extract_findings;
+    use crate::finding::Confidence;
     use std::path::PathBuf;
 
     #[test]
@@ -283,5 +285,92 @@ mod tests {
             }),
             "expected C++ RSA-1024 finding"
         );
+    }
+
+    #[test]
+    fn resolves_local_variables_and_constants_across_languages() {
+        let java_code = r#"
+import javax.crypto.Cipher;
+class IndirectJava {
+    private static final String ALG = "DES/CBC/PKCS5Padding";
+    void run() throws Exception {
+        Cipher.getInstance(ALG);
+    }
+}
+"#;
+        let java_tree = parse_source(SupportedLanguage::Java, java_code).unwrap();
+        let java_findings = extract_findings(
+            SupportedLanguage::Java,
+            "IndirectJava.java",
+            java_code,
+            &java_tree,
+        );
+        assert!(java_findings.iter().any(|f| {
+            f.crypto.algorithm == "DES"
+                && f.crypto.mode.as_deref() == Some("CBC")
+                && f.confidence == Confidence::Medium
+                && f.metadata.get("resolved_from").and_then(|v| v.as_str()) == Some("ALG")
+        }));
+
+        let py_code = r#"
+import hashlib
+from cryptography.hazmat.primitives.asymmetric import rsa
+HASH_ALG = "md5"
+KEY_BITS = 1024
+def make():
+    hashlib.new(HASH_ALG, b"abc")
+    return rsa.generate_private_key(public_exponent=65537, key_size=KEY_BITS)
+"#;
+        let py_tree = parse_source(SupportedLanguage::Python, py_code).unwrap();
+        let py_findings =
+            extract_findings(SupportedLanguage::Python, "indirect.py", py_code, &py_tree);
+        assert!(py_findings.iter().any(|f| {
+            f.crypto.algorithm == "MD5"
+                && f.metadata.get("resolved_from").and_then(|v| v.as_str()) == Some("HASH_ALG")
+        }));
+        assert!(py_findings.iter().any(|f| {
+            f.crypto.algorithm == "RSA"
+                && f.crypto.key_size_bits == Some(1024)
+                && f.metadata.get("resolved_from").and_then(|v| v.as_str()) == Some("KEY_BITS")
+        }));
+
+        let go_code = r#"
+package main
+import ("crypto/rand"; "crypto/rsa"; "crypto/tls")
+const rsaBits = 1024
+func build() (*rsa.PrivateKey, *tls.Config) {
+    minVer := tls.VersionTLS10
+    cfg := &tls.Config{MinVersion: minVer}
+    k, _ := rsa.GenerateKey(rand.Reader, rsaBits)
+    return k, cfg
+}
+"#;
+        let go_tree = parse_source(SupportedLanguage::Go, go_code).unwrap();
+        let go_findings = extract_findings(SupportedLanguage::Go, "indirect.go", go_code, &go_tree);
+        assert!(go_findings.iter().any(|f| {
+            f.crypto.algorithm == "RSA"
+                && f.crypto.key_size_bits == Some(1024)
+                && f.metadata.get("resolved_from").and_then(|v| v.as_str()) == Some("rsaBits")
+        }));
+        assert!(go_findings.iter().any(|f| {
+            f.crypto.algorithm == "TLS 1.0"
+                && f.metadata.get("resolved_from").and_then(|v| v.as_str()) == Some("minVer")
+        }));
+
+        let cpp_code = r#"
+#include <openssl/rsa.h>
+#define WEAK_RSA_BITS 1024
+RSA* make_key() {
+    return RSA_generate_key(WEAK_RSA_BITS, RSA_F4, nullptr, nullptr);
+}
+"#;
+        let cpp_tree = parse_source(SupportedLanguage::Cpp, cpp_code).unwrap();
+        let cpp_findings =
+            extract_findings(SupportedLanguage::Cpp, "indirect.cpp", cpp_code, &cpp_tree);
+        assert!(cpp_findings.iter().any(|f| {
+            f.crypto.algorithm == "RSA"
+                && f.crypto.key_size_bits == Some(1024)
+                && f.metadata.get("resolved_from").and_then(|v| v.as_str()) == Some("WEAK_RSA_BITS")
+        }));
     }
 }
