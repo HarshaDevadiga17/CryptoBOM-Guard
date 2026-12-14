@@ -29,8 +29,8 @@
 - [x] Go: Parse `ServerHello` selected cipher/version and TLS 1.2 `Certificate` X.509 fields (subject, issuer, pubkey algo, key bits, sig algo, validity)
 
 ### Day 5 — Unified JSON Output & Edge-Case Handling
-- [ ] Rust: Emit `RawFinding[]` JSON (`--output`), gracefully skip unparseable files
-- [ ] Go: Correlate `ClientHello` + `ServerHello` + `Certificate` per 4-tuple and emit `RawFinding[]` JSON
+- [x] Rust: Emit `RawFinding[]` JSON (`--output`), gracefully skip unparseable files
+- [x] Go: Correlate `ClientHello` + `ServerHello` + `Certificate` per 4-tuple and emit `RawFinding[]` JSON
 
 ### Day 6 — Expanded Testbed & Automated Fixture Tests
 - [ ] Generate/record TLS 1.2 (weak cipher + RSA-1024) and TLS 1.3 `.pcap` fixtures in `testdata/pcaps/`

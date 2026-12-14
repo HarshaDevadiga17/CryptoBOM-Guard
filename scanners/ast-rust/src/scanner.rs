@@ -69,6 +69,8 @@ fn is_ignored_dir(entry: &DirEntry) -> bool {
 pub fn scan_directory(root: &Path) -> Vec<RawFinding> {
     let mut findings = Vec::new();
     let mut parsed_files = 0usize;
+    let mut skipped_files = 0usize;
+    let root_is_file = root.is_file();
 
     let walker = WalkDir::new(root)
         .into_iter()
@@ -85,20 +87,44 @@ pub fn scan_directory(root: &Path) -> Vec<RawFinding> {
             continue;
         };
 
-        let Ok(content) = fs::read_to_string(entry.path()) else {
-            continue;
+        let content = match fs::read_to_string(entry.path()) {
+            Ok(text) => text,
+            Err(err) => {
+                skipped_files += 1;
+                eprintln!(
+                    "cryptobom-ast: skipping unreadable/non-UTF-8 file {}: {err}",
+                    entry.path().display()
+                );
+                continue;
+            }
         };
-        let Ok(tree) = parse_source(lang, &content) else {
-            continue;
+        let tree = match parse_source(lang, &content) {
+            Ok(t) => t,
+            Err(err) => {
+                skipped_files += 1;
+                eprintln!(
+                    "cryptobom-ast: skipping unparseable file {}: {err}",
+                    entry.path().display()
+                );
+                continue;
+            }
         };
 
         parsed_files += 1;
-        let rel_path = entry
-            .path()
-            .strip_prefix(root)
-            .unwrap_or_else(|_| entry.path())
-            .to_string_lossy()
-            .replace('\\', "/");
+        let rel_path = if root_is_file {
+            entry
+                .path()
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| entry.path().to_string_lossy().replace('\\', "/"))
+        } else {
+            entry
+                .path()
+                .strip_prefix(root)
+                .unwrap_or_else(|_| entry.path())
+                .to_string_lossy()
+                .replace('\\', "/")
+        };
         findings.extend(extract_findings(lang, &rel_path, &content, &tree));
     }
 
@@ -111,7 +137,7 @@ pub fn scan_directory(root: &Path) -> Vec<RawFinding> {
     });
 
     eprintln!(
-        "cryptobom-ast: scanned {parsed_files} source files under {}, found {} findings",
+        "cryptobom-ast: scanned {parsed_files} source files (skipped {skipped_files}) under {}, found {} findings",
         root.display(),
         findings.len()
     );
@@ -372,5 +398,35 @@ RSA* make_key() {
                 && f.crypto.key_size_bits == Some(1024)
                 && f.metadata.get("resolved_from").and_then(|v| v.as_str()) == Some("WEAK_RSA_BITS")
         }));
+    }
+
+    #[test]
+    fn skips_non_utf8_and_handles_single_file_or_partial_syntax() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("cryptobom-ast-edge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp_dir);
+        std::fs::create_dir_all(&temp_dir).expect("create temp test dir");
+
+        let bad_utf8 = temp_dir.join("corrupt.py");
+        std::fs::write(&bad_utf8, [0xff_u8, 0xfe, 0x00, 0x01]).expect("write invalid utf8");
+
+        let broken_java = temp_dir.join("Broken.java");
+        std::fs::write(
+            &broken_java,
+            "import javax.crypto.Cipher;\nclass Broken { void f() { Cipher.getInstance(\"DES\");\n",
+        )
+        .expect("write partial java");
+
+        let dir_findings = scan_directory(&temp_dir);
+        assert!(dir_findings
+            .iter()
+            .any(|f| { f.asset.location == "Broken.java" && f.crypto.algorithm == "DES" }));
+
+        let single_findings = scan_directory(&broken_java);
+        assert!(single_findings
+            .iter()
+            .any(|f| { f.asset.location == "Broken.java" && f.crypto.algorithm == "DES" }));
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

@@ -25,9 +25,28 @@ type ObservedHandshake struct {
 }
 
 type tlsStreamFactory struct {
-	mu       sync.Mutex
-	wg       sync.WaitGroup
-	observed []ObservedHandshake
+	mu         sync.Mutex
+	wg         sync.WaitGroup
+	timestamps map[string]time.Time
+	observed   []ObservedHandshake
+}
+
+func newTLSStreamFactory() *tlsStreamFactory {
+	return &tlsStreamFactory{
+		timestamps: make(map[string]time.Time),
+	}
+}
+
+func (f *tlsStreamFactory) recordTimestamp(netFlow, transportFlow gopacket.Flow, ts time.Time) {
+	if ts.IsZero() {
+		return
+	}
+	key := fmt.Sprintf("%s:%s->%s:%s", netFlow.Src(), transportFlow.Src(), netFlow.Dst(), transportFlow.Dst())
+	f.mu.Lock()
+	if _, exists := f.timestamps[key]; !exists {
+		f.timestamps[key] = ts.UTC()
+	}
+	f.mu.Unlock()
 }
 
 type tlsStream struct {
@@ -60,12 +79,17 @@ func (s *tlsStream) run() {
 
 	src := fmt.Sprintf("%s:%s", s.net.Src(), s.transport.Src())
 	dst := fmt.Sprintf("%s:%s", s.net.Dst(), s.transport.Dst())
+	key := src + "->" + dst
 
 	s.factory.mu.Lock()
+	ts := s.factory.timestamps[key]
+	if ts.IsZero() {
+		ts = time.Now().UTC()
+	}
 	s.factory.observed = append(s.factory.observed, ObservedHandshake{
 		SrcEndpoint: src,
 		DstEndpoint: dst,
-		Timestamp:   time.Now().UTC(),
+		Timestamp:   ts,
 		Messages:    msgs,
 	})
 	s.factory.mu.Unlock()
@@ -103,7 +127,7 @@ func InspectPCAPReader(r io.Reader) ([]ObservedHandshake, error) {
 		packetSource = gopacket.NewPacketSource(pcapReader, pcapReader.LinkType())
 	}
 
-	factory := &tlsStreamFactory{}
+	factory := newTLSStreamFactory()
 	streamPool := tcpassembly.NewStreamPool(factory)
 	assembler := tcpassembly.NewAssembler(streamPool)
 
@@ -117,7 +141,9 @@ func InspectPCAPReader(r io.Reader) ([]ObservedHandshake, error) {
 		if !ok {
 			continue
 		}
-		assembler.AssembleWithTimestamp(netLayer.NetworkFlow(), tcp, packet.Metadata().Timestamp)
+		netFlow := netLayer.NetworkFlow()
+		factory.recordTimestamp(netFlow, tcp.TransportFlow(), packet.Metadata().Timestamp)
+		assembler.AssembleWithTimestamp(netFlow, tcp, packet.Metadata().Timestamp)
 	}
 
 	assembler.FlushAll()

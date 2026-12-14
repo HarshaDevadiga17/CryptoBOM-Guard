@@ -28,7 +28,7 @@ func InspectLiveInterface(iface, bpfFilter string) ([]ObservedHandshake, error) 
 		}
 	}
 
-	factory := &tlsStreamFactory{}
+	factory := newTLSStreamFactory()
 	streamPool := tcpassembly.NewStreamPool(factory)
 	assembler := tcpassembly.NewAssembler(streamPool)
 
@@ -58,7 +58,9 @@ func InspectLiveInterface(iface, bpfFilter string) ([]ObservedHandshake, error) 
 				continue
 			}
 			if tcp, ok := tcpLayer.(*layers.TCP); ok {
-				assembler.AssembleWithTimestamp(netLayer.NetworkFlow(), tcp, packet.Metadata().Timestamp)
+				netFlow := netLayer.NetworkFlow()
+				factory.recordTimestamp(netFlow, tcp.TransportFlow(), packet.Metadata().Timestamp)
+				assembler.AssembleWithTimestamp(netFlow, tcp, packet.Metadata().Timestamp)
 			}
 		case <-ticker.C:
 			assembler.FlushOlderThan(time.Now().Add(-2 * time.Minute))
