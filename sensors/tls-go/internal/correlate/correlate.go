@@ -141,9 +141,10 @@ func BuildFindings(observed []capture.ObservedHandshake) []finding.RawFinding {
 }
 
 func buildCorrelatedServerSession(sess *tlsSession) finding.RawFinding {
+	orderedMsgs := canonicalMessageOrder(sess.observedTypes)
 	meta := map[string]any{
 		"session_correlated": true,
-		"observed_messages":  sess.observedTypes,
+		"observed_messages":  orderedMsgs,
 	}
 
 	asset := finding.AssetInfo{
@@ -281,4 +282,24 @@ func inferKeyExchangeFromCipher(suite string) string {
 	default:
 		return suite
 	}
+}
+
+func canonicalMessageOrder(msgs []string) []string {
+	rank := func(m string) int {
+		switch m {
+		case "ClientHello":
+			return 0
+		case "ServerHello":
+			return 1
+		case "Certificate":
+			return 2
+		default:
+			return 3
+		}
+	}
+	out := append([]string(nil), msgs...)
+	sort.SliceStable(out, func(i, j int) bool {
+		return rank(out[i]) < rank(out[j])
+	})
+	return out
 }

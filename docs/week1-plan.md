@@ -33,8 +33,8 @@
 - [x] Go: Correlate `ClientHello` + `ServerHello` + `Certificate` per 4-tuple and emit `RawFinding[]` JSON
 
 ### Day 6 — Expanded Testbed & Automated Fixture Tests
-- [ ] Generate/record TLS 1.2 (weak cipher + RSA-1024) and TLS 1.3 `.pcap` fixtures in `testdata/pcaps/`
-- [ ] Write `cargo test` and `go test` integration tests against `testdata/`
+- [x] Generate/record TLS 1.2 (weak cipher + RSA-1024) and TLS 1.3 `.pcap` fixtures in `testdata/pcaps/`
+- [x] Write `cargo test` and `go test` integration tests against `testdata/`
 
 ### Day 7 — End-to-End Verification & Week 1 Demo
 - [ ] Run both scanners end-to-end against `testdata/` and a local test TLS server
