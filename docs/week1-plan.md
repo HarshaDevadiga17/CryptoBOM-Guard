@@ -37,5 +37,5 @@
 - [x] Write `cargo test` and `go test` integration tests against `testdata/`
 
 ### Day 7 — End-to-End Verification & Week 1 Demo
-- [ ] Run both scanners end-to-end against `testdata/` and a local test TLS server
-- [ ] Review findings for false positives/negatives and finalize Week 1 PRs into `main`
+- [x] Run both scanners end-to-end against `testdata/` and a local test TLS server (`crypto/tls` 1.2 & 1.3)
+- [x] Review findings for false positives/negatives and finalize Week 1 PRs into `main`

@@ -208,13 +208,10 @@ fn parse_java_call(
     }
 
     if (method == "initialize" || method == "init") && !args.is_empty() {
+        let alg = var_alg_hints.get(object).cloned()?;
         let raw_arg = args.first().map(|n| ctx.node_text(*n))?;
         if let Some((bits, resolved_from)) = ctx.symbols.resolve_u32(raw_arg, scope.as_deref()) {
-            let alg = var_alg_hints
-                .get(object)
-                .cloned()
-                .unwrap_or_else(|| "RSA".to_string());
-            let confidence = if var_alg_hints.contains_key(object) && resolved_from.is_none() {
+            let confidence = if resolved_from.is_none() {
                 Confidence::High
             } else {
                 Confidence::Medium
@@ -223,7 +220,7 @@ fn parse_java_call(
                 node,
                 build_crypto_info(
                     &alg,
-                    Some("asymmetric-key"),
+                    None,
                     Some(bits),
                     Some("java.security.KeyPairGenerator".to_string()),
                     Some(call_text),

@@ -429,4 +429,37 @@ RSA* make_key() {
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
+
+    #[test]
+    fn avoids_false_positives_on_non_crypto_code() {
+        let samples = [
+            (
+                SupportedLanguage::Python,
+                "name = 'md5'\ndef greet():\n    # hashlib.md5(b'comment')\n    return len('RSA-1024')\n",
+            ),
+            (
+                SupportedLanguage::Java,
+                "class Pool { void setup(Pool p) { p.init(1024); p.initialize(64); } }\n",
+            ),
+            (
+                SupportedLanguage::Go,
+                "package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"md5 sha1 rc4\") }\n",
+            ),
+            (
+                SupportedLanguage::Cpp,
+                "#include <iostream>\n// EVP_md5()\nint md5_count() { return 0; }\n",
+            ),
+        ];
+
+        for (lang, code) in samples {
+            let tree = parse_source(lang, code).expect("parse non-crypto sample");
+            let findings = extract_findings(lang, "clean", code, &tree);
+            assert!(
+                findings.is_empty(),
+                "expected 0 false positives for {}, got {:?}",
+                lang.as_str(),
+                findings
+            );
+        }
+    }
 }
