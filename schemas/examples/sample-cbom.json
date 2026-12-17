@@ -1,0 +1,66 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-17T15:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "CryptoBOM-Guard",
+          "version": "0.2.0"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "asset:payment-service",
+      "name": "payment-service"
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:alg:des:56:ecb",
+      "name": "DES-ECB",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "parameterSetIdentifier": "56",
+          "mode": "ecb",
+          "padding": "pkcs5padding",
+          "cryptoFunctions": ["encrypt", "decrypt"],
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:cert:payments.internal:rsa1024",
+      "name": "CN=payments.internal",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=payments.internal",
+          "issuerName": "CN=payments.internal",
+          "notValidBefore": "2025-01-01T00:00:00Z",
+          "notValidAfter": "2028-01-01T00:00:00Z",
+          "signatureAlgorithmRef": "crypto:alg:sha256-rsa",
+          "subjectPublicKeyRef": "crypto:key:rsa:1024"
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "asset:payment-service",
+      "dependsOn": [
+        "crypto:alg:des:56:ecb",
+        "crypto:cert:payments.internal:rsa1024"
+      ]
+    }
+  ]
+}
