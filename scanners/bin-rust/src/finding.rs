@@ -54,7 +54,6 @@ pub struct RawFinding {
     pub metadata: BTreeMap<String, Value>,
 }
 
-#[allow(dead_code)]
 pub fn utc_timestamp_now() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -81,7 +80,6 @@ pub fn utc_timestamp_now() -> String {
     format!("{year:04}-{m:02}-{d:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
-#[allow(dead_code)]
 pub fn make_finding_id(location: &str, tag: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in location.as_bytes().iter().chain(tag.as_bytes()) {

@@ -14,12 +14,12 @@
 - [x] Extend `.github/workflows/ci.yml` to build and test `scanners/bin-rust` and `engine/cbom-go`
 
 ### Day 9 — Binary Symbol Table, OID & Cipher-String Signature Engine
-- [ ] Rust (`cryptobom-bin`): Parse ELF/PE import/export & dynamic symbol tables via `goblin` for OpenSSL/crypto symbols (`EVP_md5`, `EVP_sha1`, `EVP_des_*`, `EVP_rc4`, `RSA_generate_key`, `SSL_CTX_set_cipher_list`, etc.)
-- [ ] Rust (`cryptobom-bin`): Scan `.rodata`/`.data`/`.text` sections for hardcoded ASN.1 DER OIDs (RSA, SHA1-RSA, MD5, SHA-1, ECDSA, AES) and weak TLS cipher strings
+- [x] Rust (`cryptobom-bin`): Parse ELF/PE import/export & dynamic symbol tables via `goblin` for OpenSSL/crypto symbols (`EVP_md5`, `EVP_sha1`, `EVP_des_*`, `EVP_rc4`, `RSA_generate_key`, `SSL_CTX_set_cipher_list`, etc.)
+- [x] Rust (`cryptobom-bin`): Scan `.rodata`/`.data`/`.text` sections for hardcoded ASN.1 DER OIDs (RSA, SHA1-RSA, MD5, SHA-1, ECDSA, AES) and weak TLS cipher strings
 
 ### Day 10 — Cryptographic Constant Scanner (S-Boxes, Hash IVs, ChaCha20)
-- [ ] Rust (`cryptobom-bin`): Detect AES forward/inverse S-boxes, MD5 sine constants, SHA-1/SHA-256 initial/round constants, DES S-box patterns, and ChaCha20 `"expand 32-byte k"`
-- [ ] Deduplicate overlapping symbol + constant hits per binary section with offset metadata
+- [x] Rust (`cryptobom-bin`): Detect AES forward/inverse S-boxes, MD5 sine constants, SHA-1/SHA-256 initial/round constants, DES S-box patterns, and ChaCha20 `"expand 32-byte k"`
+- [x] Deduplicate overlapping symbol + constant hits per binary section with offset metadata
 
 ### Day 11 — Docker / OCI Container Image Layer Scanner
 - [ ] Rust (`cryptobom-bin`): Support `--image-tar <archive.tar>` to parse `manifest.json` / OCI layers (`tar` + gzip `flate2`) in memory, handle `.wh.*` whiteouts, and scan binaries/shared libraries inside each layer

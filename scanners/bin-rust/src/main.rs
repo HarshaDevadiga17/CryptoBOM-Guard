@@ -1,5 +1,8 @@
+mod constants;
 mod finding;
 mod inspector;
+mod oid;
+mod symbols;
 
 use clap::Parser;
 use std::fs;
