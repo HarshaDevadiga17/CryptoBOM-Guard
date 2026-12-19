@@ -1,0 +1,56 @@
+# Build artifacts & dependencies
+target/
+**/target/
+bin/
+dist/
+build/
+out/
+
+# Rust
+**/*.rs.bk
+
+# Go binaries & test outputs
+sensors/tls-go/cryptobom-tls
+sensors/tls-go/cryptobom-tls.exe
+*.exe
+*.out
+*.test
+
+# Node / Dashboard (Week 4)
+node_modules/
+**/node_modules/
+.vite/
+.next/
+
+# Python test fixtures & venvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Java & C++ compiled test artifacts
+*.class
+*.jar
+*.o
+*.obj
+*.so
+*.dll
+*.dylib
+
+# Generated scan outputs & local captures
+findings-*.json
+*.cbom.json
+*.local.pcap
+*.pcapng
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo

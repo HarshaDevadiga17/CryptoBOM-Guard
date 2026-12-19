@@ -1,0 +1,84 @@
+name: CryptoBOM-Guard CI
+
+on:
+  push:
+    branches: [main, "dev*", "feat/*", "fix/*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust-ast-scanner:
+    name: Rust AST Scanner
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scanners/ast-rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: scanners/ast-rust
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Run tests
+        run: cargo test
+
+  rust-binary-scanner:
+    name: Rust Binary Scanner
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scanners/bin-rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: scanners/bin-rust
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Run tests
+        run: cargo test
+
+  go-tls-fingerprinter:
+    name: Go TLS Fingerprinter
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sensors/tls-go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Run tests
+        run: go test -v ./...
+
+  go-cbom-engine:
+    name: Go CycloneDX CBOM Engine
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine/cbom-go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Run tests
+        run: go test -v ./...
