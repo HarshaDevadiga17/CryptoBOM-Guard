@@ -3,7 +3,7 @@ use crate::finding::{
 };
 use crate::oid::{find_subslice, NamedSection};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 // First 32 bytes of AES forward S-Box (FIPS 197 Section 5.1.1).
 const AES_FORWARD_SBOX_PREFIX: &[u8] = &[
@@ -33,6 +33,16 @@ const SHA1_IV_LE: &[u8] = &[
 const SHA1_IV_BE: &[u8] = &[
     0x67, 0x45, 0x23, 0x01, 0xef, 0xcd, 0xab, 0x89, 0x98, 0xba, 0xdc, 0xfe, 0x10, 0x32, 0x54, 0x76,
     0xc3, 0xd2, 0xe1, 0xf0,
+];
+
+// SHA-256 initial state H0..H7 (FIPS 180-4 Section 5.3.3) in little-endian and big-endian.
+const SHA256_H_LE: &[u8] = &[
+    0x67, 0xe6, 0x09, 0x6a, 0x85, 0xae, 0x67, 0xbb, 0x72, 0xf3, 0x6e, 0x3c, 0x3a, 0xf5, 0x4f, 0xa5,
+    0x7f, 0x52, 0x0e, 0x51, 0x8c, 0x68, 0x05, 0x9b, 0xab, 0xd9, 0x83, 0x1f, 0x19, 0xcd, 0xe0, 0x5b,
+];
+const SHA256_H_BE: &[u8] = &[
+    0x6a, 0x09, 0xe6, 0x67, 0xbb, 0x67, 0xae, 0x85, 0x3c, 0x6e, 0xf3, 0x72, 0xa5, 0x4f, 0xf5, 0x3a,
+    0x51, 0x0e, 0x52, 0x7f, 0x9b, 0x05, 0x68, 0x8c, 0x1f, 0x83, 0xd9, 0xab, 0x5b, 0xe0, 0xcd, 0x19,
 ];
 
 // SHA-256 K[0..3] round constants (FIPS 180-4) in little-endian and big-endian.
@@ -110,6 +120,22 @@ const CONSTANT_SIGNATURES: &[ConstantSignature] = &[
         label: "SHA-1 IV constants (BE)",
     },
     ConstantSignature {
+        id: "sha256-h-le",
+        pattern: SHA256_H_LE,
+        primitive: "hash",
+        algorithm: "SHA-256",
+        key_size_bits: None,
+        label: "SHA-256 initial IV constants (LE)",
+    },
+    ConstantSignature {
+        id: "sha256-h-be",
+        pattern: SHA256_H_BE,
+        primitive: "hash",
+        algorithm: "SHA-256",
+        key_size_bits: None,
+        label: "SHA-256 initial IV constants (BE)",
+    },
+    ConstantSignature {
         id: "sha256-k-le",
         pattern: SHA256_K_LE,
         primitive: "hash",
@@ -149,60 +175,168 @@ pub fn scan_crypto_constants(
     binary_format: &str,
 ) -> Vec<RawFinding> {
     let ts = utc_timestamp_now();
-    let mut findings = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
+    let mut findings: Vec<RawFinding> = Vec::new();
+    // Deduplicate multiple constant signatures for the same (algorithm, section)
+    // while recording all matched signature IDs and offsets in metadata.
+    let mut index_by_alg_sec: HashMap<(String, String), usize> = HashMap::new();
 
     for sec in sections {
         for sig in CONSTANT_SIGNATURES {
-            if let Some(offset) = find_subslice(sec.bytes, sig.pattern) {
-                let dedup_key = format!("const:{}:{}:{}", sig.algorithm, sig.id, sec.name);
-                if !seen.insert(dedup_key) {
-                    continue;
+            let Some(offset) = find_subslice(sec.bytes, sig.pattern) else {
+                continue;
+            };
+            let key = (sig.algorithm.to_string(), sec.name.clone());
+
+            if let Some(&existing_idx) = index_by_alg_sec.get(&key) {
+                let existing = &mut findings[existing_idx];
+                if let Some(Value::Array(sigs)) = existing.metadata.get_mut("matched_signatures") {
+                    sigs.push(Value::String(sig.id.to_string()));
                 }
-
-                let mut metadata = BTreeMap::new();
-                metadata.insert(
-                    "detection_kind".to_string(),
-                    Value::String("crypto-constant".to_string()),
-                );
-                metadata.insert(
-                    "constant_signature".to_string(),
-                    Value::String(sig.id.to_string()),
-                );
-                metadata.insert("section".to_string(), Value::String(sec.name.clone()));
-                metadata.insert("section_offset".to_string(), Value::Number(offset.into()));
-                metadata.insert(
-                    "binary_format".to_string(),
-                    Value::String(binary_format.to_string()),
-                );
-
-                findings.push(RawFinding {
-                    schema_version: "1.0.0".to_string(),
-                    finding_id: make_finding_id(
-                        location,
-                        &format!("const:{}:{}", sig.id, sec.name),
-                    ),
-                    source_type: SourceType::Binary,
-                    timestamp: ts.clone(),
-                    asset: AssetInfo {
-                        location: location.to_string(),
-                        language: Some("unknown".to_string()),
-                        symbol: Some(sig.label.to_string()),
-                    },
-                    crypto: CryptoInfo {
-                        primitive: sig.primitive.to_string(),
-                        algorithm: sig.algorithm.to_string(),
-                        key_size_bits: sig.key_size_bits,
-                        mode: None,
-                        library: None,
-                        api_call: Some(sig.label.to_string()),
-                    },
-                    confidence: Confidence::High,
-                    metadata,
-                });
+                if let Some(Value::Array(offs)) = existing.metadata.get_mut("matched_offsets") {
+                    offs.push(Value::Number(offset.into()));
+                }
+                continue;
             }
+
+            let mut metadata = BTreeMap::new();
+            metadata.insert(
+                "detection_kind".to_string(),
+                Value::String("crypto-constant".to_string()),
+            );
+            metadata.insert(
+                "constant_signature".to_string(),
+                Value::String(sig.id.to_string()),
+            );
+            metadata.insert(
+                "matched_signatures".to_string(),
+                Value::Array(vec![Value::String(sig.id.to_string())]),
+            );
+            metadata.insert(
+                "matched_offsets".to_string(),
+                Value::Array(vec![Value::Number(offset.into())]),
+            );
+            metadata.insert("section".to_string(), Value::String(sec.name.clone()));
+            metadata.insert("section_offset".to_string(), Value::Number(offset.into()));
+            metadata.insert(
+                "binary_format".to_string(),
+                Value::String(binary_format.to_string()),
+            );
+
+            let idx = findings.len();
+            index_by_alg_sec.insert(key, idx);
+
+            findings.push(RawFinding {
+                schema_version: "1.0.0".to_string(),
+                finding_id: make_finding_id(location, &format!("const:{}:{}", sig.id, sec.name)),
+                source_type: SourceType::Binary,
+                timestamp: ts.clone(),
+                asset: AssetInfo {
+                    location: location.to_string(),
+                    language: Some("unknown".to_string()),
+                    symbol: Some(sig.label.to_string()),
+                },
+                crypto: CryptoInfo {
+                    primitive: sig.primitive.to_string(),
+                    algorithm: sig.algorithm.to_string(),
+                    key_size_bits: sig.key_size_bits,
+                    mode: None,
+                    library: None,
+                    api_call: Some(sig.label.to_string()),
+                },
+                confidence: Confidence::High,
+                metadata,
+            });
         }
     }
 
     findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        scan_crypto_constants, AES_FORWARD_SBOX_PREFIX, AES_INVERSE_SBOX_PREFIX, CHACHA20_SIGMA,
+        DES_SBOX1_PREFIX, MD5_K_LE, SHA1_IV_BE, SHA256_H_LE, SHA256_K_LE,
+    };
+    use crate::oid::NamedSection;
+    use serde_json::Value;
+
+    #[test]
+    fn deduplicates_multiple_constants_for_same_algorithm_in_section() {
+        let mut rodata = Vec::new();
+        rodata.extend_from_slice(AES_FORWARD_SBOX_PREFIX);
+        rodata.extend_from_slice(&[0u8; 16]);
+        rodata.extend_from_slice(AES_INVERSE_SBOX_PREFIX);
+        rodata.extend_from_slice(SHA256_H_LE);
+        rodata.extend_from_slice(SHA256_K_LE);
+
+        let sections = [NamedSection {
+            name: ".rodata".to_string(),
+            bytes: &rodata,
+        }];
+        let findings = scan_crypto_constants("usr/lib/libdemo.so", &sections, "ELF");
+
+        assert_eq!(findings.len(), 2, "expected 1 AES + 1 SHA-256 finding");
+
+        let aes = findings
+            .iter()
+            .find(|f| f.crypto.algorithm == "AES")
+            .expect("AES finding");
+        assert_eq!(
+            aes.metadata.get("matched_signatures"),
+            Some(&Value::Array(vec![
+                Value::String("aes-sbox-fwd".to_string()),
+                Value::String("aes-sbox-inv".to_string()),
+            ]))
+        );
+
+        let sha256 = findings
+            .iter()
+            .find(|f| f.crypto.algorithm == "SHA-256")
+            .expect("SHA-256 finding");
+        assert_eq!(
+            sha256.metadata.get("matched_signatures"),
+            Some(&Value::Array(vec![
+                Value::String("sha256-h-le".to_string()),
+                Value::String("sha256-k-le".to_string()),
+            ]))
+        );
+    }
+
+    #[test]
+    fn detects_md5_sha1_des_and_chacha20_constants_and_ignores_clean_bytes() {
+        let mut rodata = Vec::new();
+        rodata.extend_from_slice(MD5_K_LE);
+        rodata.extend_from_slice(SHA1_IV_BE);
+        rodata.extend_from_slice(DES_SBOX1_PREFIX);
+        rodata.extend_from_slice(CHACHA20_SIGMA);
+
+        let findings = scan_crypto_constants(
+            "app/worker",
+            &[NamedSection {
+                name: ".rodata".to_string(),
+                bytes: &rodata,
+            }],
+            "ELF",
+        );
+
+        assert!(findings.iter().any(|f| f.crypto.algorithm == "MD5"));
+        assert!(findings.iter().any(|f| f.crypto.algorithm == "SHA-1"));
+        assert!(findings
+            .iter()
+            .any(|f| f.crypto.algorithm == "DES" && f.crypto.key_size_bits == Some(56)));
+        assert!(findings
+            .iter()
+            .any(|f| f.crypto.algorithm == "CHACHA20" && f.crypto.key_size_bits == Some(256)));
+
+        let clean = scan_crypto_constants(
+            "app/clean",
+            &[NamedSection {
+                name: ".rodata".to_string(),
+                bytes: b"hello world nothing cryptographic here 1234567890",
+            }],
+            "ELF",
+        );
+        assert!(clean.is_empty());
+    }
 }

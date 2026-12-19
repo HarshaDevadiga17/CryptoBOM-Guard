@@ -4,6 +4,7 @@ use crate::oid::{scan_oids_and_strings, NamedSection};
 use crate::symbols::scan_object_symbols;
 use goblin::Object;
 use serde_json::Value;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::Path;
 use walkdir::{DirEntry, WalkDir};
@@ -119,6 +120,8 @@ pub fn scan_bytes_with_meta(
     findings.extend(scan_oids_and_strings(location, &sections, fmt_str));
     findings.extend(scan_crypto_constants(location, &sections, fmt_str));
 
+    annotate_corroboration(&mut findings);
+
     if let Some(layer) = container_layer {
         for f in &mut findings {
             f.metadata.insert(
@@ -137,6 +140,32 @@ pub fn scan_bytes_with_meta(
     });
 
     findings
+}
+
+/// Cross-references distinct detection kinds (e.g., symbol table + OID + constant)
+/// confirming the same algorithm within a single binary.
+fn annotate_corroboration(findings: &mut [RawFinding]) {
+    let mut kinds_by_alg: HashMap<String, BTreeSet<String>> = HashMap::new();
+    for f in findings.iter() {
+        if let Some(kind) = f.metadata.get("detection_kind").and_then(Value::as_str) {
+            kinds_by_alg
+                .entry(f.crypto.algorithm.clone())
+                .or_default()
+                .insert(kind.to_string());
+        }
+    }
+
+    for f in findings.iter_mut() {
+        let Some(kinds) = kinds_by_alg.get(&f.crypto.algorithm) else {
+            continue;
+        };
+        if kinds.len() > 1 {
+            f.metadata.insert(
+                "corroborated_by".to_string(),
+                Value::Array(kinds.iter().cloned().map(Value::String).collect()),
+            );
+        }
+    }
 }
 
 fn is_ignored_dir(entry: &DirEntry) -> bool {
