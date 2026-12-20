@@ -22,7 +22,7 @@
 - [x] Deduplicate overlapping symbol + constant hits per binary section with offset metadata
 
 ### Day 11 — Docker / OCI Container Image Layer Scanner
-- [ ] Rust (`cryptobom-bin`): Support `--image-tar <archive.tar>` to parse `manifest.json` / OCI layers (`tar` + gzip `flate2`) in memory, handle `.wh.*` whiteouts, and scan binaries/shared libraries inside each layer
+- [x] Rust (`cryptobom-bin`): Support `--image-tar <archive.tar>` to parse `manifest.json` / OCI layers (`tar` + gzip `flate2`) in memory, handle `.wh.*` whiteouts, and scan binaries/shared libraries inside each layer
 
 ### Day 12 — CycloneDX 1.6 CBOM Normalizer & Dependency Graph
 - [ ] Go (`cryptobom-cbom`): Map AST, binary, and TLS findings into CycloneDX 1.6 `cryptographic-asset` components (`algorithm`, `certificate`, `protocol`, `related-crypto-material`)

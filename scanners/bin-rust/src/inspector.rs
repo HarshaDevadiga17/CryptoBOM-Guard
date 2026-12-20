@@ -225,7 +225,7 @@ pub fn scan_path(root: &Path) -> Vec<RawFinding> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::{detect_binary_format, scan_bytes, BinaryFormat};
 
     fn push_elf64_shdr(

@@ -1,4 +1,5 @@
 mod constants;
+mod container;
 mod finding;
 mod inspector;
 mod oid;
@@ -42,11 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !tar_path.exists() {
                 return Err(format!("image tar does not exist: {}", tar_path.display()).into());
             }
-            eprintln!(
-                "cryptobom-bin: image tar scanning for {} arrives on Day 11",
-                tar_path.display()
-            );
-            Vec::new()
+            container::scan_image_tar(tar_path)?
         }
         _ => {
             return Err(
