@@ -25,8 +25,8 @@
 - [x] Rust (`cryptobom-bin`): Support `--image-tar <archive.tar>` to parse `manifest.json` / OCI layers (`tar` + gzip `flate2`) in memory, handle `.wh.*` whiteouts, and scan binaries/shared libraries inside each layer
 
 ### Day 12 — CycloneDX 1.6 CBOM Normalizer & Dependency Graph
-- [ ] Go (`cryptobom-cbom`): Map AST, binary, and TLS findings into CycloneDX 1.6 `cryptographic-asset` components (`algorithm`, `certificate`, `protocol`, `related-crypto-material`)
-- [ ] Deduplicate cryptographic assets while preserving `evidence.occurrences` and linking service/binary/endpoint `dependencies[]`
+- [x] Go (`cryptobom-cbom`): Map AST, binary, and TLS findings into CycloneDX 1.6 `cryptographic-asset` components (`algorithm`, `certificate`, `protocol`, `related-crypto-material`)
+- [x] Deduplicate cryptographic assets while preserving `evidence.occurrences` and linking service/binary/endpoint `dependencies[]`
 
 ### Day 13 — Strict CycloneDX Schema Linting & Mid-Project Audit Testbed
 - [ ] Build `testdata/midproject-audit/` containing multi-language vulnerable code, a synthesized ELF64 binary fixture, a mock Docker image tarball, and `.pcap` captures

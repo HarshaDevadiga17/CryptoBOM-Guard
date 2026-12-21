@@ -31,7 +31,7 @@
           "primitive": "block-cipher",
           "parameterSetIdentifier": "56",
           "mode": "ecb",
-          "padding": "pkcs5padding",
+          "padding": "pkcs5",
           "cryptoFunctions": ["encrypt", "decrypt"],
           "nistQuantumSecurityLevel": 0
         }

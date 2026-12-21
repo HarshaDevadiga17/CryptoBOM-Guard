@@ -25,11 +25,17 @@ type ToolComponent struct {
 	Version string `json:"version"`
 }
 
+type Property struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
 type Component struct {
 	Type             string            `json:"type"`
 	BOMRef           string            `json:"bom-ref"`
 	Name             string            `json:"name"`
 	Description      string            `json:"description,omitempty"`
+	Properties       []Property        `json:"properties,omitempty"`
 	CryptoProperties *CryptoProperties `json:"cryptoProperties,omitempty"`
 	Evidence         *Evidence         `json:"evidence,omitempty"`
 }
@@ -39,9 +45,11 @@ type Evidence struct {
 }
 
 type Occurrence struct {
-	Location string `json:"location"`
-	Line     int    `json:"line,omitempty"`
-	Symbol   string `json:"symbol,omitempty"`
+	Location          string `json:"location"`
+	Line              int    `json:"line,omitempty"`
+	Offset            *int   `json:"offset,omitempty"`
+	Symbol            string `json:"symbol,omitempty"`
+	AdditionalContext string `json:"additionalContext,omitempty"`
 }
 
 type CryptoProperties struct {
@@ -60,6 +68,7 @@ type AlgorithmProperties struct {
 	Mode                     string   `json:"mode,omitempty"`
 	Padding                  string   `json:"padding,omitempty"`
 	CryptoFunctions          []string `json:"cryptoFunctions,omitempty"`
+	ClassicalSecurityLevel   *int     `json:"classicalSecurityLevel,omitempty"`
 	NISTQuantumSecurityLevel *int     `json:"nistQuantumSecurityLevel,omitempty"`
 }
 

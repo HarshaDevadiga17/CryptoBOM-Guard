@@ -16,14 +16,18 @@ func newSerialNumber() string {
 	return fmt.Sprintf("urn:uuid:%08x-%04x-%04x-%04x-%012x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// BuildFromFindings constructs a CycloneDX 1.6 CBOM document from raw scanner findings.
-// Full component deduplication, OID/quantum-level mapping, and dependency linking arrive on Day 12.
+// BuildFromFindings normalizes AST, binary/container, and passive TLS RawFinding entries
+// into a deduplicated CycloneDX 1.6 CBOM document with dependency links.
 func BuildFromFindings(serviceName string, findings []rawfinding.RawFinding) BOM {
 	if serviceName == "" {
 		serviceName = "cryptobom-scanned-target"
 	}
 
-	rootRef := "asset:" + serviceName
+	builder := newCBOMBuilder(serviceName)
+	for _, f := range findings {
+		builder.ingest(f)
+	}
+
 	bom := BOM{
 		BOMFormat:    "CycloneDX",
 		SpecVersion:  "1.6",
@@ -41,50 +45,7 @@ func BuildFromFindings(serviceName string, findings []rawfinding.RawFinding) BOM
 				},
 			},
 		},
-		Components: []Component{
-			{
-				Type:   "application",
-				BOMRef: rootRef,
-				Name:   serviceName,
-			},
-		},
 	}
 
-	dependsOn := make([]string, 0, len(findings))
-	for i, f := range findings {
-		ref := fmt.Sprintf("crypto:%s:%d", f.SourceType, i+1)
-		comp := Component{
-			Type:   "cryptographic-asset",
-			BOMRef: ref,
-			Name:   f.Crypto.Algorithm,
-			CryptoProperties: &CryptoProperties{
-				AssetType: "algorithm",
-				AlgorithmProperties: &AlgorithmProperties{
-					Primitive: f.Crypto.Primitive,
-				},
-			},
-			Evidence: &Evidence{
-				Occurrences: []Occurrence{
-					{
-						Location: f.Asset.Location,
-						Line:     f.Asset.Line,
-						Symbol:   f.Asset.Symbol,
-					},
-				},
-			},
-		}
-		bom.Components = append(bom.Components, comp)
-		dependsOn = append(dependsOn, ref)
-	}
-
-	if len(dependsOn) > 0 {
-		bom.Dependencies = []Dependency{
-			{
-				Ref:       rootRef,
-				DependsOn: dependsOn,
-			},
-		}
-	}
-
-	return bom
+	return builder.finalize(bom)
 }
