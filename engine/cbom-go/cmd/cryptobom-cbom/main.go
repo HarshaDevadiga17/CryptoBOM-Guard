@@ -9,6 +9,7 @@ import (
 
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/engine/cbom-go/internal/cyclonedx"
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/engine/cbom-go/internal/rawfinding"
+	"github.com/HarshaDevadiga17/CryptoBOM-Guard/engine/cbom-go/internal/validate"
 )
 
 func main() {
@@ -16,6 +17,7 @@ func main() {
 	binPath := flag.String("binary", "", "Path to binary/container findings JSON file")
 	tlsPath := flag.String("tls", "", "Path to TLS findings JSON file")
 	serviceName := flag.String("service", "cryptobom-scanned-target", "Target service/application name")
+	validateSchema := flag.Bool("validate", false, "Validate output CBOM against the embedded CycloneDX 1.6 JSON Schema")
 	outputPath := flag.String("output", "", "Optional output CBOM JSON file path (prints to stdout if omitted)")
 	flag.Parse()
 
@@ -37,6 +39,14 @@ func main() {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to encode CBOM: %v\n", err)
 		os.Exit(1)
+	}
+
+	if *validateSchema {
+		if err := validate.ValidateCBOM(encoded); err != nil {
+			fmt.Fprintf(os.Stderr, "cryptobom-cbom validation error: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Fprintln(os.Stderr, "cryptobom-cbom: CycloneDX 1.6 schema validation passed")
 	}
 
 	if *outputPath != "" {

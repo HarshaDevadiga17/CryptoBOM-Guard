@@ -29,8 +29,8 @@
 - [x] Deduplicate cryptographic assets while preserving `evidence.occurrences` and linking service/binary/endpoint `dependencies[]`
 
 ### Day 13 — Strict CycloneDX Schema Linting & Mid-Project Audit Testbed
-- [ ] Build `testdata/midproject-audit/` containing multi-language vulnerable code, a synthesized ELF64 binary fixture, a mock Docker image tarball, and `.pcap` captures
-- [ ] Add automated CycloneDX 1.6 JSON Schema validation tests in `engine/cbom-go`
+- [x] Build `testdata/midproject-audit/` containing multi-language vulnerable code, a synthesized ELF64 binary fixture, a mock Docker image tarball, and `.pcap` captures
+- [x] Add automated CycloneDX 1.6 JSON Schema validation tests in `engine/cbom-go`
 
 ### Day 14 — Mid-Project Discovery Audit & Week 2 Sign-off
 - [ ] Run all 3 scanners (`cryptobom-ast`, `cryptobom-bin`, `cryptobom-tls`) + `cryptobom-cbom` end-to-end against `testdata/midproject-audit/`
