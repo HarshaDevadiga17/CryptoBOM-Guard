@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cryptobom-guard.local/schemas/raw-finding.schema.json",
+  "title": "CryptoBOM-Guard RawFinding",
+  "description": "Intermediate finding contract emitted by static AST, binary, and passive TLS scanners before CycloneDX CBOM normalization.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/RawFinding"
+  },
+  "$defs": {
+    "RawFinding": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "finding_id",
+        "source_type",
+        "timestamp",
+        "asset",
+        "crypto",
+        "confidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "finding_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Deterministic or unique identifier for this finding."
+        },
+        "source_type": {
+          "type": "string",
+          "enum": ["ast", "binary", "tls"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "asset": {
+          "type": "object",
+          "required": ["location"],
+          "properties": {
+            "location": {
+              "type": "string",
+              "description": "File path for AST/binary findings or host:port / SNI for TLS findings."
+            },
+            "language": {
+              "type": "string",
+              "enum": ["python", "java", "go", "cpp", "c", "unknown"]
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "symbol": {
+              "type": "string",
+              "description": "Enclosing function, method, or binary symbol name."
+            },
+            "src_endpoint": {
+              "type": "string"
+            },
+            "dst_endpoint": {
+              "type": "string"
+            },
+            "sni": {
+              "type": "string"
+            }
+          }
+        },
+        "crypto": {
+          "type": "object",
+          "required": ["primitive", "algorithm"],
+          "properties": {
+            "primitive": {
+              "type": "string",
+              "enum": [
+                "symmetric-cipher",
+                "hash",
+                "asymmetric-key",
+                "key-exchange",
+                "signature",
+                "tls-protocol",
+                "cipher-suite",
+                "certificate",
+                "library-import",
+                "other"
+              ]
+            },
+            "algorithm": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Normalized algorithm name (e.g., DES, MD5, SHA-1, RSA, X25519, ML-KEM-768)."
+            },
+            "key_size_bits": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "mode": {
+              "type": "string"
+            },
+            "padding": {
+              "type": "string"
+            },
+            "cipher_suite": {
+              "type": "string"
+            },
+            "tls_version": {
+              "type": "string"
+            },
+            "library": {
+              "type": "string"
+            },
+            "api_call": {
+              "type": "string"
+            },
+            "certificate": {
+              "type": "object",
+              "properties": {
+                "subject": { "type": "string" },
+                "issuer": { "type": "string" },
+                "not_before": { "type": "string", "format": "date-time" },
+                "not_after": { "type": "string", "format": "date-time" },
+                "public_key_algorithm": { "type": "string" },
+                "public_key_bits": { "type": "integer", "minimum": 1 },
+                "signature_algorithm": { "type": "string" }
+              }
+            }
+          }
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}
