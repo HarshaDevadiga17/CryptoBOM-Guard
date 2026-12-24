@@ -2,6 +2,7 @@
 name = "cryptobom-bin"
 version = "0.1.0"
 edition = "2021"
+default-run = "cryptobom-bin"
 description = "Compiled binary and container layer cryptographic signature scanner for CryptoBOM-Guard"
 
 [dependencies]

@@ -33,5 +33,5 @@
 - [x] Add automated CycloneDX 1.6 JSON Schema validation tests in `engine/cbom-go`
 
 ### Day 14 — Mid-Project Discovery Audit & Week 2 Sign-off
-- [ ] Run all 3 scanners (`cryptobom-ast`, `cryptobom-bin`, `cryptobom-tls`) + `cryptobom-cbom` end-to-end against `testdata/midproject-audit/`
-- [ ] Verify 100% detection across code, binaries/containers, and TLS + passing strict CycloneDX 1.6 schema linting; write `docs/week2-runbook.md`
+- [x] Run all 3 scanners (`cryptobom-ast`, `cryptobom-bin`, `cryptobom-tls`) + `cryptobom-cbom` end-to-end against `testdata/midproject-audit/`
+- [x] Verify 100% detection across code, binaries/containers, and TLS + passing strict CycloneDX 1.6 schema linting; write `docs/week2-runbook.md`

@@ -9,21 +9,25 @@ CryptoBOM-Guard discovers legacy and quantum-vulnerable cryptography across sour
 ```text
 CryptoBOM-Guard/
 ├── .github/workflows/   # Automated CI checks (Rust & Go builds/tests)
-├── schemas/             # Shared JSON contracts (RawFinding & CycloneDX CBOM)
-├── scanners/ast-rust/   # Week 1-2: Rust + Tree-sitter AST & Binary scanner
+├── schemas/             # Shared JSON contracts (RawFinding & CycloneDX 1.6 CBOM examples)
+├── scanners/
+│   ├── ast-rust/        # Week 1: Rust + Tree-sitter AST scanner (Py/Java/Go/C++)
+│   └── bin-rust/        # Week 2: Rust ELF/PE & Docker/OCI container layer scanner
 ├── sensors/tls-go/      # Week 1: Go passive TLS handshake & X.509 fingerprinter
-├── engine/              # Week 2-3: CycloneDX CBOM builder, risk scorer, PR bot
+├── engine/cbom-go/      # Week 2: CycloneDX 1.6 CBOM normalizer & schema validator
 ├── cli-gate/            # Week 4: CI/CD policy gate CLI
 ├── dashboard/           # Week 4: React + D3.js Crypto-Agility Dashboard
-├── testdata/            # Vulnerable sample apps (Py/Java/Go/C++) & .pcap fixtures
-└── docs/                # Weekly plans & architecture notes
+├── scripts/             # Mid-Project audit runner
+├── testdata/            # Vulnerable samples, ELF64/Docker tars, and .pcap fixtures
+└── docs/                # Weekly plans & CLI runbooks
 ```
 
-## Week 1 Modules (Completed)
+## Implemented Modules (Weeks 1–2)
 
 1. **`scanners/ast-rust` (`cryptobom-ast`)**: Rust + Tree-sitter static AST scanner for Python, Java, Go, and C/C++ extracting cryptographic imports, algorithm calls, key sizes, and local constant bindings.
-2. **`sensors/tls-go` (`cryptobom-tls`)**: Go passive TLS sniffer (`pcapgo` / `gopacket`) with TCP stream reassembly, `ClientHello`/`ServerHello` parsing, X.509 metadata extraction, PQC hybrid group detection, and 4-tuple session correlation.
-3. **`schemas/raw-finding.schema.json`**: Unified JSON output contract shared between static and network scanners.
+2. **`scanners/bin-rust` (`cryptobom-bin`)**: Rust compiled binary & Docker/OCI container layer scanner inspecting OpenSSL/crypto symbol tables, ASN.1 OIDs, weak cipher strings, and cryptographic constants (AES S-boxes, MD5, SHA-1/256, DES, ChaCha20).
+3. **`sensors/tls-go` (`cryptobom-tls`)**: Go passive TLS sniffer (`pcapgo` / `gopacket`) with TCP stream reassembly, `ClientHello`/`ServerHello` parsing, X.509 metadata extraction, PQC hybrid group detection (`X25519MLKEM768`), and 4-tuple session correlation.
+4. **`engine/cbom-go` (`cryptobom-cbom`)**: Normalizes all AST, binary/container, and TLS findings into deduplicated **CycloneDX 1.6** CBOM JSON with dependency graphs and strict offline schema validation (`--validate`).
 
 ## Prerequisites
 
@@ -41,13 +45,26 @@ cd scanners/ast-rust
 cargo test
 cargo run -- --path ../../testdata/vulnerable-samples --output ../../findings-ast.json
 
+# Rust Binary & Container Scanner
+cd scanners/bin-rust
+cargo test
+cargo run -- --image-tar ../../testdata/midproject-audit/payment-svc-image.tar --output ../../findings-bin.json
+
 # Go TLS Fingerprinter
 cd sensors/tls-go
 go test ./...
 go run ./cmd/cryptobom-tls --pcap ../../testdata/pcaps/tls12-weak-rsa1024.pcap --output ../../findings-tls.json
+
+# Go CycloneDX 1.6 CBOM Engine
+cd engine/cbom-go
+go test ./...
+go run ./cmd/cryptobom-cbom --service midproject-payments --ast ../../findings-ast.json --binary ../../findings-bin.json --tls ../../findings-tls.json --validate --output ../../midproject.cbom.json
+
+# Or run the full 4-tool Mid-Project Discovery Audit from repo root:
+.\scripts\run-midproject-audit.ps1
 ```
 
 ## Development Plan & Runbooks
 
-- [docs/week1-plan.md](docs/week1-plan.md) — Day 1–Day 7 checklist
-- [docs/week1-runbook.md](docs/week1-runbook.md) — Week 1 CLI usage, live-capture build notes, and Week 2 handoff contract
+- [docs/week1-plan.md](docs/week1-plan.md) & [docs/week1-runbook.md](docs/week1-runbook.md) — Week 1 checklist & runbook
+- [docs/week2-plan.md](docs/week2-plan.md) & [docs/week2-runbook.md](docs/week2-runbook.md) — Week 2 checklist & runbook

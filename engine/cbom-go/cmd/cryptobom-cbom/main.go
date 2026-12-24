@@ -35,17 +35,12 @@ func main() {
 	}
 
 	bom := cyclonedx.BuildFromFindings(*serviceName, all)
-	encoded, err := json.MarshalIndent(bom, "", "  ")
+	encoded, err := marshalCBOM(bom, *validateSchema)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to encode CBOM: %v\n", err)
+		fmt.Fprintf(os.Stderr, "cryptobom-cbom error: %v\n", err)
 		os.Exit(1)
 	}
-
 	if *validateSchema {
-		if err := validate.ValidateCBOM(encoded); err != nil {
-			fmt.Fprintf(os.Stderr, "cryptobom-cbom validation error: %v\n", err)
-			os.Exit(1)
-		}
 		fmt.Fprintln(os.Stderr, "cryptobom-cbom: CycloneDX 1.6 schema validation passed")
 	}
 
@@ -64,4 +59,17 @@ func main() {
 	}
 
 	fmt.Println(string(encoded))
+}
+
+func marshalCBOM(bom cyclonedx.BOM, validateSchema bool) ([]byte, error) {
+	encoded, err := json.MarshalIndent(bom, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode CBOM: %w", err)
+	}
+	if validateSchema {
+		if err := validate.ValidateCBOM(encoded); err != nil {
+			return nil, err
+		}
+	}
+	return encoded, nil
 }

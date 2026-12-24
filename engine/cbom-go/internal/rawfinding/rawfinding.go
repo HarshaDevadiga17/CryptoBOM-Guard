@@ -1,6 +1,7 @@
 package rawfinding
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -56,6 +57,7 @@ func LoadFile(path string) ([]RawFinding, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read findings %s: %w", path, err)
 	}
+	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
 	var out []RawFinding
 	if err := json.Unmarshal(data, &out); err != nil {
 		return nil, fmt.Errorf("parse findings %s: %w", path, err)
