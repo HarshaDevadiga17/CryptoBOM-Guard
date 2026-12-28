@@ -12,8 +12,8 @@
 - [x] Add `go-risk-engine` job to `.github/workflows/ci.yml`
 
 ### Day 16 — Full HNDL Quantum Risk Scorer & Readiness Score
-- [ ] Score all CycloneDX 1.6 asset types (`algorithm`, `protocol`, `certificate`, `related-crypto-material`) by tier/retention + crypto weakness
-- [ ] Compute `quantum_readiness_score`, severity distribution, and actionable remediation hints; verify against Week 2 `midproject.cbom.json`
+- [x] Score all CycloneDX 1.6 asset types (`algorithm`, `protocol`, `certificate`, `related-crypto-material`) by tier/retention + crypto weakness
+- [x] Compute `quantum_readiness_score`, severity distribution, and actionable remediation hints; verify against Week 2 `midproject.cbom.json`
 
 ### Day 17 — Config & Code Remediation Patch Engine (`engine/remediate-go`)
 - [ ] Scaffold `engine/remediate-go` (`cryptobom-remediate`) generating unified diffs for Nginx (`X25519MLKEM768` + `TLSv1.3`), Go `tls.Config`, and weak algorithm replacements
