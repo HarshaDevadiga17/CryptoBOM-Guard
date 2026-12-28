@@ -1,11 +1,17 @@
 package scoring
 
 type CBOM struct {
-	BOMFormat    string          `json:"bomFormat"`
-	SpecVersion  string          `json:"specVersion"`
-	SerialNumber string          `json:"serialNumber"`
-	Metadata     CBOMMetadata    `json:"metadata"`
-	Components   []CBOMComponent `json:"components"`
+	BOMFormat    string           `json:"bomFormat"`
+	SpecVersion  string           `json:"specVersion"`
+	SerialNumber string           `json:"serialNumber"`
+	Metadata     CBOMMetadata     `json:"metadata"`
+	Components   []CBOMComponent  `json:"components"`
+	Dependencies []CBOMDependency `json:"dependencies,omitempty"`
+}
+
+type CBOMDependency struct {
+	Ref       string   `json:"ref"`
+	DependsOn []string `json:"dependsOn,omitempty"`
 }
 
 type CBOMMetadata struct {
@@ -38,11 +44,12 @@ type CBOMOccurrence struct {
 }
 
 type CryptoProperties struct {
-	AssetType             string                 `json:"assetType"`
-	OID                   string                 `json:"oid,omitempty"`
-	AlgorithmProperties   *AlgorithmProperties   `json:"algorithmProperties,omitempty"`
-	CertificateProperties *CertificateProperties `json:"certificateProperties,omitempty"`
-	ProtocolProperties    *ProtocolProperties    `json:"protocolProperties,omitempty"`
+	AssetType                       string                           `json:"assetType"`
+	OID                             string                           `json:"oid,omitempty"`
+	AlgorithmProperties             *AlgorithmProperties             `json:"algorithmProperties,omitempty"`
+	CertificateProperties           *CertificateProperties           `json:"certificateProperties,omitempty"`
+	ProtocolProperties              *ProtocolProperties              `json:"protocolProperties,omitempty"`
+	RelatedCryptoMaterialProperties *RelatedCryptoMaterialProperties `json:"relatedCryptoMaterialProperties,omitempty"`
 }
 
 type AlgorithmProperties struct {
@@ -61,8 +68,21 @@ type CertificateProperties struct {
 }
 
 type ProtocolProperties struct {
-	Type    string `json:"type"`
-	Version string `json:"version,omitempty"`
+	Type         string            `json:"type"`
+	Version      string            `json:"version,omitempty"`
+	CipherSuites []CBOMCipherSuite `json:"cipherSuites,omitempty"`
+}
+
+type CBOMCipherSuite struct {
+	Name       string   `json:"name"`
+	Algorithms []string `json:"algorithms,omitempty"`
+}
+
+type RelatedCryptoMaterialProperties struct {
+	Type         string `json:"type"`
+	ID           string `json:"id,omitempty"`
+	Size         int    `json:"size,omitempty"`
+	AlgorithmRef string `json:"algorithmRef,omitempty"`
 }
 
 type MoscaParams struct {
@@ -71,15 +91,15 @@ type MoscaParams struct {
 }
 
 type ReportSummary struct {
-	TotalCryptoAssets       int `json:"total_crypto_assets"`
-	HNDLExposedCount        int `json:"hndl_exposed_count"`
-	QuantumVulnerableCount  int `json:"quantum_vulnerable_count"`
-	BrokenClassicalCount    int `json:"broken_classical_count"`
-	PQCReadyCount           int `json:"pqc_ready_count"`
-	CriticalCount           int `json:"critical_count"`
-	HighCount               int `json:"high_count"`
-	MediumCount             int `json:"medium_count"`
-	LowCount                int `json:"low_count"`
+	TotalCryptoAssets      int `json:"total_crypto_assets"`
+	HNDLExposedCount       int `json:"hndl_exposed_count"`
+	QuantumVulnerableCount int `json:"quantum_vulnerable_count"`
+	BrokenClassicalCount   int `json:"broken_classical_count"`
+	PQCReadyCount          int `json:"pqc_ready_count"`
+	CriticalCount          int `json:"critical_count"`
+	HighCount              int `json:"high_count"`
+	MediumCount            int `json:"medium_count"`
+	LowCount               int `json:"low_count"`
 }
 
 type RiskFinding struct {
