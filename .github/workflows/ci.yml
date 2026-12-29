@@ -64,6 +64,25 @@ jobs:
       - name: Run tests
         run: go test -v ./...
 
+  go-remediate-engine:
+    name: Go Auto-Remediation Engine
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine/remediate-go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+      - name: Build
+        run: go build ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Run tests
+        run: go test -v ./...
+
   go-cbom-engine:
     name: Go CycloneDX CBOM Engine
     runs-on: ubuntu-latest

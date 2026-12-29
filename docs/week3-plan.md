@@ -16,7 +16,7 @@
 - [x] Compute `quantum_readiness_score`, severity distribution, and actionable remediation hints; verify against Week 2 `midproject.cbom.json`
 
 ### Day 17 — Config & Code Remediation Patch Engine (`engine/remediate-go`)
-- [ ] Scaffold `engine/remediate-go` (`cryptobom-remediate`) generating unified diffs for Nginx (`X25519MLKEM768` + `TLSv1.3`), Go `tls.Config`, and weak algorithm replacements
+- [x] Scaffold `engine/remediate-go` (`cryptobom-remediate`) generating unified diffs for Nginx (`X25519MLKEM768` + `TLSv1.3`), Go `tls.Config`, and weak algorithm replacements
 
 ### Day 18 — GitHub Pull Request Integration
 - [ ] Implement GitHub REST API v3 client (branch creation, file commit, PR creation) with `--dry-run` and `httptest` verification
