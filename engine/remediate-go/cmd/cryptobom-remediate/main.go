@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -8,13 +9,24 @@ import (
 	"path/filepath"
 
 	"github.com/HarshaDevadiga17/CryptoBOM-Guard/engine/remediate-go/internal/patch"
+	"github.com/HarshaDevadiga17/CryptoBOM-Guard/engine/remediate-go/internal/vcs"
 )
+
+type cliOutput struct {
+	Plan patch.RemediationPlan `json:"plan"`
+	PR   *vcs.PRResult         `json:"pr,omitempty"`
+}
 
 func main() {
 	repoPath := flag.String("repo", ".", "Path to target repository directory")
 	reportPath := flag.String("report", "", "Optional path to Quantum Risk Report JSON")
-	provider := flag.String("provider", "dry-run", "Remediation mode: dry-run (github/gitlab arrive on Days 18-19)")
-	outputPath := flag.String("output", "", "Optional output remediation plan JSON file (prints to stdout if omitted)")
+	provider := flag.String("provider", "dry-run", "Remediation mode: dry-run or github (gitlab arrives on Day 19)")
+	githubRepo := flag.String("github-repo", "", "GitHub repository in owner/repo format")
+	githubAPI := flag.String("github-api", "", "Optional GitHub API base URL (defaults to https://api.github.com)")
+	baseBranch := flag.String("base", "main", "Base branch for Pull Request")
+	branchName := flag.String("branch", "", "Optional target branch name for Pull Request")
+	token := flag.String("token", "", "VCS API token (or set GITHUB_TOKEN env var)")
+	outputPath := flag.String("output", "", "Optional output JSON file path (prints to stdout if omitted)")
 	flag.Parse()
 
 	var (
@@ -29,20 +41,48 @@ func main() {
 		}
 	}
 
-	if *provider != "dry-run" {
-		fmt.Fprintf(os.Stderr, "cryptobom-remediate: provider %q arrives on Days 18-19; use --provider dry-run\n", *provider)
-		os.Exit(2)
-	}
-
 	plan, err := patch.GeneratePlan(*repoPath, report)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "cryptobom-remediate error: %v\n", err)
 		os.Exit(1)
 	}
 
-	encoded, err := json.MarshalIndent(plan, "", "  ")
+	var prResult *vcs.PRResult
+	switch *provider {
+	case "dry-run":
+		// Preview only.
+	case "github":
+		if len(plan.Patches) == 0 {
+			fmt.Fprintln(os.Stderr, "cryptobom-remediate: no patches needed; skipping GitHub PR creation")
+			break
+		}
+		tok := *token
+		if tok == "" {
+			tok = os.Getenv("GITHUB_TOKEN")
+		}
+		client := vcs.NewGitHubClient(tok, *githubAPI)
+		res, err := client.OpenRemediationPR(context.Background(), vcs.GitHubPROptions{
+			Repo:       *githubRepo,
+			BaseBranch: *baseBranch,
+			BranchName: *branchName,
+		}, plan)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "cryptobom-remediate github error: %v\n", err)
+			os.Exit(1)
+		}
+		prResult = &res
+	default:
+		fmt.Fprintf(os.Stderr, "cryptobom-remediate: unsupported provider %q (use dry-run or github)\n", *provider)
+		os.Exit(2)
+	}
+
+	payload := any(plan)
+	if prResult != nil {
+		payload = cliOutput{Plan: plan, PR: prResult}
+	}
+	encoded, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to encode remediation plan: %v\n", err)
+		fmt.Fprintf(os.Stderr, "failed to encode remediation output: %v\n", err)
 		os.Exit(1)
 	}
 

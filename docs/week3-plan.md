@@ -19,7 +19,7 @@
 - [x] Scaffold `engine/remediate-go` (`cryptobom-remediate`) generating unified diffs for Nginx (`X25519MLKEM768` + `TLSv1.3`), Go `tls.Config`, and weak algorithm replacements
 
 ### Day 18 — GitHub Pull Request Integration
-- [ ] Implement GitHub REST API v3 client (branch creation, file commit, PR creation) with `--dry-run` and `httptest` verification
+- [x] Implement GitHub REST API v3 client (branch creation, file commit, PR creation) with `--dry-run` and `httptest` verification
 
 ### Day 19 — GitLab Merge Request Integration
 - [ ] Implement GitLab REST API v4 client (branch creation, commit API, MR creation) with `httptest` verification
