@@ -20,12 +20,14 @@ type cliOutput struct {
 func main() {
 	repoPath := flag.String("repo", ".", "Path to target repository directory")
 	reportPath := flag.String("report", "", "Optional path to Quantum Risk Report JSON")
-	provider := flag.String("provider", "dry-run", "Remediation mode: dry-run or github (gitlab arrives on Day 19)")
+	provider := flag.String("provider", "dry-run", "Remediation mode: dry-run, github, or gitlab")
 	githubRepo := flag.String("github-repo", "", "GitHub repository in owner/repo format")
 	githubAPI := flag.String("github-api", "", "Optional GitHub API base URL (defaults to https://api.github.com)")
-	baseBranch := flag.String("base", "main", "Base branch for Pull Request")
-	branchName := flag.String("branch", "", "Optional target branch name for Pull Request")
-	token := flag.String("token", "", "VCS API token (or set GITHUB_TOKEN env var)")
+	gitlabProject := flag.String("gitlab-project", "", "GitLab project ID or group/project path")
+	gitlabAPI := flag.String("gitlab-api", "", "Optional GitLab base URL (defaults to https://gitlab.com/api/v4)")
+	baseBranch := flag.String("base", "main", "Base branch for Pull/Merge Request")
+	branchName := flag.String("branch", "", "Optional target branch name for Pull/Merge Request")
+	token := flag.String("token", "", "VCS API token (or set GITHUB_TOKEN / GITLAB_TOKEN env var)")
 	outputPath := flag.String("output", "", "Optional output JSON file path (prints to stdout if omitted)")
 	flag.Parse()
 
@@ -71,8 +73,28 @@ func main() {
 			os.Exit(1)
 		}
 		prResult = &res
+	case "gitlab":
+		if len(plan.Patches) == 0 {
+			fmt.Fprintln(os.Stderr, "cryptobom-remediate: no patches needed; skipping GitLab MR creation")
+			break
+		}
+		tok := *token
+		if tok == "" {
+			tok = os.Getenv("GITLAB_TOKEN")
+		}
+		client := vcs.NewGitLabClient(tok, *gitlabAPI)
+		res, err := client.OpenRemediationMR(context.Background(), vcs.GitLabMROptions{
+			ProjectID:    *gitlabProject,
+			TargetBranch: *baseBranch,
+			BranchName:   *branchName,
+		}, plan)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "cryptobom-remediate gitlab error: %v\n", err)
+			os.Exit(1)
+		}
+		prResult = &res
 	default:
-		fmt.Fprintf(os.Stderr, "cryptobom-remediate: unsupported provider %q (use dry-run or github)\n", *provider)
+		fmt.Fprintf(os.Stderr, "cryptobom-remediate: unsupported provider %q (use dry-run, github, or gitlab)\n", *provider)
 		os.Exit(2)
 	}
 

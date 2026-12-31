@@ -22,7 +22,7 @@
 - [x] Implement GitHub REST API v3 client (branch creation, file commit, PR creation) with `--dry-run` and `httptest` verification
 
 ### Day 19 — GitLab Merge Request Integration
-- [ ] Implement GitLab REST API v4 client (branch creation, commit API, MR creation) with `httptest` verification
+- [x] Implement GitLab REST API v4 client (branch creation, commit API, MR creation) with `httptest` verification
 
 ### Day 20 — Vulnerable Service Config Fixtures & Risk-to-PR Pipeline
 - [ ] Add vulnerable service TLS configs in `testdata/midproject-audit/deploy/` and verify `cryptobom-risk` -> `cryptobom-remediate --dry-run` end-to-end

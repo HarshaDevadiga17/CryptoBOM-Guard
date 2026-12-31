@@ -1,12 +1,9 @@
 package vcs
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -169,46 +166,12 @@ func (c *GitHubClient) getFileSHA(ctx context.Context, owner, repo, filePath, re
 }
 
 func (c *GitHubClient) doJSON(ctx context.Context, method, path string, reqBody any, respOut any) error {
-	var bodyReader io.Reader
-	if reqBody != nil {
-		encoded, err := json.Marshal(reqBody)
-		if err != nil {
-			return err
-		}
-		bodyReader = bytes.NewReader(encoded)
+	headers := map[string]string{
+		"Authorization":        "Bearer " + c.Token,
+		"Accept":               "application/vnd.github+json",
+		"X-GitHub-Api-Version": "2022-11-28",
 	}
-
-	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+path, bodyReader)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	if reqBody != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-
-	resp, err := c.HTTPClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	respBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("github API %s %s returned %d: %s", method, path, resp.StatusCode, strings.TrimSpace(string(respBytes)))
-	}
-
-	if respOut != nil && len(respBytes) > 0 {
-		if err := json.Unmarshal(respBytes, respOut); err != nil {
-			return fmt.Errorf("decode github response: %w", err)
-		}
-	}
-	return nil
+	return doJSONRequest(ctx, c.HTTPClient, "github", method, c.BaseURL+path, headers, reqBody, respOut)
 }
 
 func escapePathSegments(p string) string {
