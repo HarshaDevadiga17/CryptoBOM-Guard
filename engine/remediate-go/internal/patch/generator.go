@@ -20,9 +20,10 @@ var (
 	reGoMinVer = regexp.MustCompile(`(?m)^([ \t]*)MinVersion:\s*tls\.Version(?:SSL30|TLS10|TLS11|TLS12)\s*,?`)
 	reGoCurves = regexp.MustCompile(`(?m)^([ \t]*)CurvePreferences:\s*\[[^\]]*\]\s*,?`)
 
-	reJavaCipher = regexp.MustCompile(`Cipher\.getInstance\(\s*"(?:DES|DESede|3DES|RC4|Blowfish)[^"]*"\s*\)`)
-	reJavaDigest = regexp.MustCompile(`MessageDigest\.getInstance\(\s*"(?:MD5|SHA-1|SHA1)"\s*\)`)
-	reJavaKey1024 = regexp.MustCompile(`\.initialize\(\s*1024\s*\)`)
+	reJavaCipher        = regexp.MustCompile(`Cipher\.getInstance\(\s*"(?:DES|DESede|3DES|RC4|Blowfish)[^"]*"\s*\)`)
+	reJavaCipherLiteral = regexp.MustCompile(`"(?:DES|DESede|3DES|RC4|Blowfish)/(?:ECB|CBC|CFB|OFB)/[^"]*"`)
+	reJavaDigest        = regexp.MustCompile(`MessageDigest\.getInstance\(\s*"(?:MD5|SHA-1|SHA1)"\s*\)`)
+	reJavaKey1024       = regexp.MustCompile(`\.initialize\(\s*1024\s*\)`)
 
 	rePyHashCall = regexp.MustCompile(`\bhashlib\.(md5|sha1)\(`)
 	rePyHashNew  = regexp.MustCompile(`hashlib\.new\(\s*(['"])(?:md5|MD5|sha1|SHA1|sha-1|SHA-1)['"]`)
@@ -212,6 +213,7 @@ func patchGoTLS(content string) (string, string, string, string) {
 
 func patchJavaCrypto(content string) (string, string, string, string) {
 	updated := reJavaCipher.ReplaceAllString(content, `Cipher.getInstance("AES/GCM/NoPadding")`)
+	updated = reJavaCipherLiteral.ReplaceAllString(updated, `"AES/GCM/NoPadding"`)
 	updated = reJavaDigest.ReplaceAllString(updated, `MessageDigest.getInstance("SHA-256")`)
 	updated = reJavaKey1024.ReplaceAllString(updated, `.initialize(3072)`)
 	if updated == content {

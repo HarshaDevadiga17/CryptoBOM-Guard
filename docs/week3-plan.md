@@ -25,7 +25,7 @@
 - [x] Implement GitLab REST API v4 client (branch creation, commit API, MR creation) with `httptest` verification
 
 ### Day 20 — Vulnerable Service Config Fixtures & Risk-to-PR Pipeline
-- [ ] Add vulnerable service TLS configs in `testdata/midproject-audit/deploy/` and verify `cryptobom-risk` -> `cryptobom-remediate --dry-run` end-to-end
+- [x] Add vulnerable service TLS configs in `testdata/midproject-audit/deploy/` and verify `cryptobom-risk` -> `cryptobom-remediate --dry-run` end-to-end
 
 ### Day 21 — Week 3 Verification, Runbook & Sign-off
 - [ ] Add `scripts/run-week3-pipeline.ps1` and `docs/week3-runbook.md`
