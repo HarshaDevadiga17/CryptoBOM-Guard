@@ -28,5 +28,5 @@
 - [x] Add vulnerable service TLS configs in `testdata/midproject-audit/deploy/` and verify `cryptobom-risk` -> `cryptobom-remediate --dry-run` end-to-end
 
 ### Day 21 — Week 3 Verification, Runbook & Sign-off
-- [ ] Add `scripts/run-week3-pipeline.ps1` and `docs/week3-runbook.md`
-- [ ] Run full CI verification across all Rust & Go modules and finalize Week 3
+- [x] Add `scripts/run-week3-pipeline.ps1` and `docs/week3-runbook.md`
+- [x] Run full CI verification across all Rust & Go modules and finalize Week 3

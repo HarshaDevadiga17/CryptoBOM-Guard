@@ -14,20 +14,25 @@ CryptoBOM-Guard/
 │   ├── ast-rust/        # Week 1: Rust + Tree-sitter AST scanner (Py/Java/Go/C++)
 │   └── bin-rust/        # Week 2: Rust ELF/PE & Docker/OCI container layer scanner
 ├── sensors/tls-go/      # Week 1: Go passive TLS handshake & X.509 fingerprinter
-├── engine/cbom-go/      # Week 2: CycloneDX 1.6 CBOM normalizer & schema validator
+├── engine/
+│   ├── cbom-go/         # Week 2: CycloneDX 1.6 CBOM normalizer & schema validator
+│   ├── risk-go/         # Week 3: Mosca HNDL Quantum Risk Scoring engine
+│   └── remediate-go/    # Week 3: Hybrid PQC Auto-Remediation PR bot (GitHub/GitLab)
 ├── cli-gate/            # Week 4: CI/CD policy gate CLI
 ├── dashboard/           # Week 4: React + D3.js Crypto-Agility Dashboard
-├── scripts/             # Mid-Project audit runner
-├── testdata/            # Vulnerable samples, ELF64/Docker tars, and .pcap fixtures
+├── scripts/             # Mid-Project & Week 3 pipeline runners
+├── testdata/            # Vulnerable sample apps, ELF64/Docker tars, and .pcap fixtures
 └── docs/                # Weekly plans & CLI runbooks
 ```
 
-## Implemented Modules (Weeks 1–2)
+## Implemented Modules (Weeks 1–3)
 
 1. **`scanners/ast-rust` (`cryptobom-ast`)**: Rust + Tree-sitter static AST scanner for Python, Java, Go, and C/C++ extracting cryptographic imports, algorithm calls, key sizes, and local constant bindings.
 2. **`scanners/bin-rust` (`cryptobom-bin`)**: Rust compiled binary & Docker/OCI container layer scanner inspecting OpenSSL/crypto symbol tables, ASN.1 OIDs, weak cipher strings, and cryptographic constants (AES S-boxes, MD5, SHA-1/256, DES, ChaCha20).
 3. **`sensors/tls-go` (`cryptobom-tls`)**: Go passive TLS sniffer (`pcapgo` / `gopacket`) with TCP stream reassembly, `ClientHello`/`ServerHello` parsing, X.509 metadata extraction, PQC hybrid group detection (`X25519MLKEM768`), and 4-tuple session correlation.
 4. **`engine/cbom-go` (`cryptobom-cbom`)**: Normalizes all AST, binary/container, and TLS findings into deduplicated **CycloneDX 1.6** CBOM JSON with dependency graphs and strict offline schema validation (`--validate`).
+5. **`engine/risk-go` (`cryptobom-risk`)**: Evaluates Mosca's Theorem ($X + Y > Z$) HNDL exposure across all four CycloneDX 1.6 crypto asset types, computing per-asset risk scores and the overall **Quantum Readiness Score**.
+6. **`engine/remediate-go` (`cryptobom-remediate`)**: Generates idempotent PQC (`X25519+ML-KEM-768`) & strong-crypto patches and opens GitHub Pull Requests or GitLab Merge Requests.
 
 ## Prerequisites
 
@@ -60,11 +65,12 @@ cd engine/cbom-go
 go test ./...
 go run ./cmd/cryptobom-cbom --service midproject-payments --ast ../../findings-ast.json --binary ../../findings-bin.json --tls ../../findings-tls.json --validate --output ../../midproject.cbom.json
 
-# Or run the full 4-tool Mid-Project Discovery Audit from repo root:
-.\scripts\run-midproject-audit.ps1
+# Or run the full Weeks 1–3 pipeline (Discovery -> CBOM -> HNDL Risk -> PQC PR Dry-Run):
+.\scripts\run-week3-pipeline.ps1
 ```
 
 ## Development Plan & Runbooks
 
 - [docs/week1-plan.md](docs/week1-plan.md) & [docs/week1-runbook.md](docs/week1-runbook.md) — Week 1 checklist & runbook
 - [docs/week2-plan.md](docs/week2-plan.md) & [docs/week2-runbook.md](docs/week2-runbook.md) — Week 2 checklist & runbook
+- [docs/week3-plan.md](docs/week3-plan.md) & [docs/week3-runbook.md](docs/week3-runbook.md) — Week 3 checklist & runbook
