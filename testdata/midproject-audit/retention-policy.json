@@ -1,0 +1,29 @@
+{
+  "crqc_horizon_years": 10,
+  "default_migration_years": 2,
+  "default_tier": "tier-1",
+  "default_retention_years": 5,
+  "rules": [
+    {
+      "pattern": "midproject-payments|payment|card|vault|legacy_session|LegacyPayment|10\\.0\\.1\\.25",
+      "tier": "tier-0",
+      "data_classification": "payment-card-pci",
+      "retention_years": 10,
+      "migration_years": 3
+    },
+    {
+      "pattern": "pqc-vault|10\\.0\\.3\\.80",
+      "tier": "tier-0",
+      "data_classification": "root-key-material",
+      "retention_years": 15,
+      "migration_years": 2
+    },
+    {
+      "pattern": "token|session|cookie",
+      "tier": "tier-2",
+      "data_classification": "ephemeral-session",
+      "retention_years": 1,
+      "migration_years": 1
+    }
+  ]
+}

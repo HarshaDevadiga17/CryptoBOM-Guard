@@ -1,0 +1,60 @@
+[
+  {
+    "schema_version": "1.0.0",
+    "finding_id": "ast-java-001",
+    "source_type": "ast",
+    "timestamp": "2026-12-10T15:00:00Z",
+    "asset": {
+      "location": "testdata/vulnerable-samples/java/LegacyCipher.java",
+      "language": "java",
+      "line": 12,
+      "column": 25,
+      "symbol": "encryptLegacy"
+    },
+    "crypto": {
+      "primitive": "symmetric-cipher",
+      "algorithm": "DES",
+      "key_size_bits": 56,
+      "mode": "ECB",
+      "padding": "PKCS5Padding",
+      "library": "javax.crypto.Cipher",
+      "api_call": "Cipher.getInstance(\"DES/ECB/PKCS5Padding\")"
+    },
+    "confidence": "high",
+    "metadata": {
+      "scanner": "cryptobom-ast"
+    }
+  },
+  {
+    "schema_version": "1.0.0",
+    "finding_id": "tls-001",
+    "source_type": "tls",
+    "timestamp": "2026-12-10T15:00:05Z",
+    "asset": {
+      "location": "10.0.1.25:443",
+      "src_endpoint": "10.0.1.10:54321",
+      "dst_endpoint": "10.0.1.25:443",
+      "sni": "payments.internal"
+    },
+    "crypto": {
+      "primitive": "cipher-suite",
+      "algorithm": "RSA",
+      "key_size_bits": 1024,
+      "cipher_suite": "TLS_RSA_WITH_AES_128_CBC_SHA",
+      "tls_version": "TLS 1.2",
+      "certificate": {
+        "subject": "CN=payments.internal",
+        "issuer": "CN=Internal Legacy CA",
+        "not_before": "2024-01-01T00:00:00Z",
+        "not_after": "2027-01-01T00:00:00Z",
+        "public_key_algorithm": "RSA",
+        "public_key_bits": 1024,
+        "signature_algorithm": "SHA1WithRSA"
+      }
+    },
+    "confidence": "high",
+    "metadata": {
+      "sensor": "cryptobom-tls"
+    }
+  }
+]
